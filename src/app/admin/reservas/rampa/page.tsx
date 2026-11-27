@@ -67,6 +67,8 @@ export default async function RampAgenda({ searchParams }: { searchParams: Promi
         </div>
       </div>
 
+      <RampMap mapUrl={d.mapUrl} generalUrl={d.generalUrl} x={unit?.mapX ?? null} y={unit?.mapY ?? null} />
+
       <div className="card space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="h2 flex-1">Agenda del día</h2>
@@ -92,7 +94,7 @@ export default async function RampAgenda({ searchParams }: { searchParams: Promi
         {dayBookings.filter((b) => !b.startTime).length > 0 && <p className="text-xs text-accent">+ {dayBookings.filter((b) => !b.startTime).length} solicitud(es) sin horario para este día (ver arriba).</p>}
       </div>
 
-      <RampMap mapUrl={d.mapUrl} generalUrl={d.generalUrl} x={unit?.mapX ?? null} y={unit?.mapY ?? null} />
+
 
       {manage && (
         <details className="card">

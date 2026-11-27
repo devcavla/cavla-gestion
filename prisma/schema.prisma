@@ -152,12 +152,13 @@ model Member {
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  user          User?
-  enrollments   Enrollment[]
-  bookings      Booking[]
-  attendance    Attendance[]
-  loans         InventoryLoan[]
-  cashMovements CashMovement[]
+  user               User?
+  enrollments        Enrollment[]
+  bookings           Booking[]
+  attendance         Attendance[]
+  loans              InventoryLoan[]
+  cashMovements      CashMovement[]
+  mooringAssignments MooringAssignment[]
 }
 
 // ───────────────────────── Grupos / clases y horarios ─────────────────────────
@@ -247,6 +248,7 @@ model Enrollment {
 enum FacilityKind {
   LODGING // alojamiento por noche con cupo de camas (Refugio Dormilón)
   DAY_USE // uso diurno: ingreso por persona + unidades numeradas por día (Barlovento: parcelas/parrillas)
+  MOORINGS // fondeadero: boyas asignadas por temporada (Sede Náutica)
   RAMP // turnos cortos sobre un recurso único (rampa de botado/varado del Náutico)
 }
 
@@ -301,7 +303,8 @@ model Unit {
   mapW        Float?
   mapH        Float?
 
-  bookings Booking[]
+  bookings           Booking[]
+  mooringAssignments MooringAssignment[]
 
   @@unique([facilityId, number])
 }
@@ -309,6 +312,7 @@ model Unit {
 enum UnitKind {
   PARCEL // parcela: se asigna por día (opcionalmente con franja horaria)
   COURT // cancha: se reserva por horario, varios turnos por día
+  MOORING // boya de amarre: se asigna por temporada a un socio y su embarcación
 }
 
 enum RateConcept {
@@ -796,4 +800,40 @@ enum ApprovalState {
   PENDIENTE // supera el monto: espera a la comisión directiva
   APROBADA
   RECHAZADA
+}
+
+enum MooringStatus {
+  ACTIVA
+  LIBERADA // el socio la dejó
+  BAJA // se dio de baja la asignación
+}
+
+/// Asignación de una boya a un socio y su embarcación, por temporada.
+model MooringAssignment {
+  id             String        @id @default(cuid())
+  unitId         String
+  unit           Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  season         String // "2026/27"
+  memberId       String?
+  member         Member?       @relation(fields: [memberId], references: [id])
+  holderName     String
+  holderDni      String?
+  holderPhone    String?
+  boatName       String
+  registration   String? // matrícula / REY
+  length         String? // eslora
+  beam           String? // manga
+  startDate      DateTime
+  endDate        DateTime?
+  status         MooringStatus @default(ACTIVA)
+  amount         Decimal?      @db.Decimal(12, 2) // arancel de la temporada
+  cashMovementId String? // cobro registrado en caja
+  insuranceOk    Boolean       @default(false)
+  notes          String?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([unitId, season])
+  @@index([season, status])
 }

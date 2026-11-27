@@ -7,6 +7,7 @@ export function ReservasTabs({ u, active }: { u: CurrentUser; active: string }) 
     { href: "/admin/reservas/nueva", label: "Nueva reserva refugio", show: hasPerm(u, "bookings.manage") },
     { href: "/admin/reservas/barlovento", label: "Barlovento", show: true },
     { href: "/admin/reservas/rampa", label: "Rampa náutica", show: true },
+    { href: "/admin/reservas/boyas", label: "Boyas", show: true },
     { href: "/admin/reservas/mapa", label: "Mapa de parcelas", show: hasPerm(u, "facilities.manage") },
     { href: "/admin/reservas/configuracion", label: "Configuración", show: hasPerm(u, "bookings.manage") },
     { href: "/admin/reservas/ayuda", label: "¿Cómo funciona?", show: true },

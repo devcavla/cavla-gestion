@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requirePermission, scopedActivityIds } from "@/lib/session";
 import { audit } from "@/lib/audit";
 import { run, UserError, type ActionState } from "@/lib/action";
-import { obj, optInt, optStr, reqStr, checkbox, time } from "@/lib/form";
+import { obj, optInt, optStr, optNum, optDate, reqStr, checkbox, time } from "@/lib/form";
 import { assertActivityInScope } from "@/lib/scope";
 
 const groupSchema = z.object({
@@ -17,6 +17,10 @@ const groupSchema = z.object({
   ageMax: optInt,
   capacity: optInt,
   season: optStr,
+  description: optStr,
+  startDate: optDate,
+  endDate: optDate,
+  enrollmentUrl: optStr,
   membersOnly: checkbox,
   active: checkbox,
 });
@@ -33,7 +37,10 @@ export async function saveGroup(id: string | null, _: ActionState, fd: FormData)
     const u = await requirePermission("schedules.manage", { action: true });
     const d = groupSchema.parse(obj(fd));
     assertActivityInScope(u, d.activityId);
-    const data = { ...d, level: d.level ?? null, ageMin: d.ageMin ?? null, ageMax: d.ageMax ?? null, capacity: d.capacity ?? null, season: d.season ?? null };
+    const data = {
+      ...d, level: d.level ?? null, ageMin: d.ageMin ?? null, ageMax: d.ageMax ?? null, capacity: d.capacity ?? null, season: d.season ?? null,
+      description: d.description ?? null, startDate: d.startDate ?? null, endDate: d.endDate ?? null, enrollmentUrl: d.enrollmentUrl ?? null,
+    };
     if (id) {
       await groupInScope(id, u);
       await db.activityGroup.update({ where: { id }, data });
@@ -118,5 +125,39 @@ export async function unenroll(enrollmentId: string, _: ActionState) {
     await audit(u.id, "enrollment.delete", "ActivityGroup", e.groupId, { memberId: e.memberId });
     revalidatePath(`/admin/horarios/${e.groupId}`);
     return "Baja realizada";
+  });
+}
+
+/** Cuota/arancel de un grupo (ej. "Enero 2027"). Monto 0 la da de baja. */
+export async function saveFee(groupId: string, feeId: string | null, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("schedules.manage", { action: true });
+    await groupInScope(groupId, u);
+    const d = z.object({
+      label: reqStr(60),
+      amount: z.coerce.number().min(0).max(1_000_000_000),
+      amountNonMember: optNum,
+      period: optStr,
+      notes: optStr,
+    }).parse(obj(fd));
+    if (d.period && !/^\d{4}-\d{2}$/.test(d.period)) throw new UserError("Período con formato AAAA-MM (ej. 2027-01)");
+    const data = { label: d.label, amount: d.amount, amountNonMember: d.amountNonMember ?? null, period: d.period ?? null, notes: d.notes ?? null };
+    if (feeId) await db.groupFee.update({ where: { id: feeId }, data });
+    else await db.groupFee.create({ data: { groupId, ...data } });
+    await audit(u.id, "group.fee_save", "ActivityGroup", groupId, { label: d.label, amount: d.amount });
+    revalidatePath(`/admin/horarios/${groupId}`);
+    return "Cuota guardada";
+  });
+}
+
+export async function deleteFee(feeId: string, _: ActionState) {
+  return run(async () => {
+    const u = await requirePermission("schedules.manage", { action: true });
+    const fee = await db.groupFee.findUniqueOrThrow({ where: { id: feeId } });
+    await groupInScope(fee.groupId, u);
+    await db.groupFee.delete({ where: { id: feeId } });
+    await audit(u.id, "group.fee_delete", "ActivityGroup", fee.groupId, { label: fee.label });
+    revalidatePath(`/admin/horarios/${fee.groupId}`);
+    return "Cuota eliminada";
   });
 }

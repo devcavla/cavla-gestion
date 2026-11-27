@@ -274,6 +274,25 @@ Cada área arma su presupuesto del año (`/admin/caja/presupuesto`) y la comisi�
 
 En `/socios/club` los socios encuentran el **estatuto** en PDF, los datos de contacto y horarios de secretaría, cómo llegar, y una **galería de fotos institucionales e históricas**. Todo se carga desde `/admin/club`. Al subir un estatuto nuevo, el anterior queda archivado.
 
+### Programas reales cargados
+
+`pnpm db:seed:programas` carga los programas del club tal como figuran en sus formularios de inscripción (idempotente: no pisa lo que se haya editado desde el backoffice):
+
+- **Escuela de Ski/Snowboard 2026:** las 12 escuelas (competición federados U12/U14/U16, temporada completa U8/U10 y U14/U18, combo Pre-Federados, Freeride U12/U18, Pre Curso Instructor, media y baja de esquí y snowboard, esquí inclusivo y Andinitos), con sus años de nacimiento y las que tienen el cupo completo marcadas como inactivas.
+- **Colonia Verano 2027:** Pequeños Exploradores (2–3), Escuela de Vida en la Naturaleza mañana y tarde (4–10) y Escuela de Montaña (10–17), con horarios, período (4/1 al 19/2) y las cuotas de enero y febrero.
+- **Muro Libre** (Sede Centro): turno mañana (martes y jueves 9 a 10:30) y turno noche (lunes, miércoles y viernes 20:30 a 22:30).
+
+Cada grupo tiene **cuotas/aranceles** por período, descripción de qué incluye, fechas y el link al formulario de inscripción.
+
+### Boyas de la Sede Náutica
+
+Las boyas se asignan **por temporada** (no por día) a un socio y su embarcación, sobre la misma vista aérea del Náutico:
+
+- Las boyas se crean **haciendo click en el mapa**, que las numera y ubica.
+- Verde libre, naranja asignada sin cobrar, rojo asignada y cobrada, gris fuera de servicio.
+- Una boya, un titular por temporada; y un socio, una sola boya por temporada.
+- Se registra la embarcación (nombre, matrícula, eslora, manga), el seguro y el arancel. **Al cobrar, el ingreso entra solo en la caja** del área Náutica.
+
 ### Pendientes
 
 Hay un único cálculo de tareas pendientes (`src/lib/pending.ts`), filtrado por el rol y el área de cada usuario. Se muestra en tres lugares:

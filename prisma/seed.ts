@@ -302,6 +302,20 @@ async function main() {
     await db.cashCategory.upsert({ where: { key }, update: {}, create: { key, name, direction, system: true, order: i } });
   }
 
+  // ───── Boyas de la Sede Náutica (se ubican en el mapa desde el backoffice) ─────
+  const boyas = await db.facility.upsert({
+    where: { slug: "boyas" },
+    update: {},
+    create: {
+      slug: "boyas", name: "Boyas · Sede Náutica", kind: "MOORINGS", capacity: 0, activityId: nautica.id, publicBooking: false,
+      description: "Fondeadero de la Sede Náutica. Las boyas se asignan por temporada a un socio y su embarcación.",
+      lat: -40.8088755, lng: -71.5844179,
+    },
+  });
+  // Comparte la vista aérea del Náutico
+  const nauticaMap = await db.fileObject.findFirst({ where: { entity: "Facility", entityId: rampa.id, category: "Mapa" } });
+  if (nauticaMap && !boyas.mapFileId) await db.facility.update({ where: { id: boyas.id }, data: { mapFileId: nauticaMap.id } });
+
   // ───── Datos institucionales (del sitio público cavla.com.ar) ─────
   await db.clubInfo.upsert({
     where: { id: "club" },

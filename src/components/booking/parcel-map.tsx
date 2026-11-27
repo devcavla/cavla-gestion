@@ -4,7 +4,7 @@ import { POINT_META, type MapPointView } from "./map-points";
 
 export type MapUnit = {
   id: string; number: number; label: string | null; hasGrill: boolean; x: number | null; y: number | null;
-  kind?: "PARCEL" | "COURT"; w?: number | null; h?: number | null;
+  kind?: "PARCEL" | "COURT" | "MOORING"; w?: number | null; h?: number | null;
   busy: { who: string; time: string | null; code: string; href?: string }[];
 };
 

@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "docker:up": "docker compose --profile app up -d --build",
     "db:seed:demo": "tsx prisma/seed-demo.ts",
-    "test:int": "vitest run -c vitest.int.config.ts"
+    "test:int": "vitest run -c vitest.int.config.ts",
+    "db:seed:programas": "tsx prisma/seed-programas.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",

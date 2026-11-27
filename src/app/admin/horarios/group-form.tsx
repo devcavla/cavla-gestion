@@ -2,6 +2,7 @@ import type { Activity, ActivityGroup } from "@prisma/client";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { saveGroup } from "@/server/schedules";
+import { fmtDay } from "@/lib/dates";
 
 export function GroupForm({ g, activities, readOnly }: { g?: ActivityGroup; activities: Activity[]; readOnly?: boolean }) {
   const levels = [...new Set(activities.flatMap((a) => a.studentLevels))];
@@ -19,6 +20,10 @@ export function GroupForm({ g, activities, readOnly }: { g?: ActivityGroup; acti
         <Field label="Edad máx."><input className="input" type="number" name="ageMax" defaultValue={g?.ageMax ?? ""} /></Field>
         <Field label="Cupo"><input className="input" type="number" name="capacity" defaultValue={g?.capacity ?? ""} /></Field>
         <Field label="Temporada"><input className="input" name="season" defaultValue={g?.season ?? ""} placeholder="Invierno 2026" /></Field>
+        <Field label="Desde"><input className="input" type="date" name="startDate" defaultValue={g?.startDate ? fmtDay(g.startDate) : ""} /></Field>
+        <Field label="Hasta"><input className="input" type="date" name="endDate" defaultValue={g?.endDate ? fmtDay(g.endDate) : ""} /></Field>
+        <Field label="Link de inscripción (formulario externo)" className="lg:col-span-2"><input className="input" name="enrollmentUrl" defaultValue={g?.enrollmentUrl ?? ""} placeholder="https://forms.gle/…" /></Field>
+        <Field label="Descripción (qué incluye, requisitos, aclaraciones)" className="sm:col-span-2 lg:col-span-4"><textarea className="input" name="description" rows={2} defaultValue={g?.description ?? ""} /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="membersOnly" defaultChecked={g?.membersOnly ?? false} /> Sólo socios</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={g?.active ?? true} /> Activo</label>
       </fieldset>

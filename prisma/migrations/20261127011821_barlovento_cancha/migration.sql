@@ -1,0 +1,10 @@
+-- CreateEnum
+CREATE TYPE "UnitKind" AS ENUM ('PARCEL', 'COURT');
+
+-- AlterEnum
+ALTER TYPE "RateConcept" ADD VALUE 'COURT_PER_HOUR';
+
+-- AlterTable
+ALTER TABLE "Unit" ADD COLUMN     "kind" "UnitKind" NOT NULL DEFAULT 'PARCEL',
+ADD COLUMN     "mapH" DOUBLE PRECISION,
+ADD COLUMN     "mapW" DOUBLE PRECISION;

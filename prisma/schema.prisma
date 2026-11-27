@@ -284,13 +284,22 @@ model Unit {
   membersOnly Boolean  @default(false)
   active      Boolean  @default(true)
   notes       String?
+  kind        UnitKind @default(PARCEL)
   // Posición sobre la imagen aérea, en % (0–100) → independiente del tamaño de la imagen
   mapX        Float?
   mapY        Float?
+  // Sectores con superficie (cancha): ancho/alto del rectángulo en % (centro en mapX/mapY)
+  mapW        Float?
+  mapH        Float?
 
   bookings Booking[]
 
   @@unique([facilityId, number])
+}
+
+enum UnitKind {
+  PARCEL // parcela: se asigna por día (opcionalmente con franja horaria)
+  COURT // cancha: se reserva por horario, varios turnos por día
 }
 
 enum RateConcept {
@@ -298,6 +307,7 @@ enum RateConcept {
   ENTRY_PER_PERSON // ingreso por persona (Barlovento)
   UNIT_PER_DAY // parcela por día
   GRILL_PER_DAY // adicional por uso de parrilla
+  COURT_PER_HOUR // cancha (vóley) por hora
   MANEUVER // maniobra de rampa (turno de N minutos); el excedente se cobra por turno adicional
 }
 

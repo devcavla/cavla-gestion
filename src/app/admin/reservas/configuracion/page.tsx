@@ -8,7 +8,7 @@ import { readSettings, readRampSettings } from "@/lib/booking/rules";
 import { displayDay, money, addDays } from "@/lib/dates";
 import { ReservasTabs } from "../tabs";
 
-const CONCEPT: Record<string, string> = { NIGHT_PER_PERSON: "Noche por persona", ENTRY_PER_PERSON: "Ingreso por persona", UNIT_PER_DAY: "Parcela por día", GRILL_PER_DAY: "Parrilla por día", MANEUVER: "Maniobra de rampa (turno)" };
+const CONCEPT: Record<string, string> = { NIGHT_PER_PERSON: "Noche por persona", ENTRY_PER_PERSON: "Ingreso por persona", UNIT_PER_DAY: "Parcela por día", GRILL_PER_DAY: "Parrilla por día", MANEUVER: "Maniobra de rampa (turno)", COURT_PER_HOUR: "Cancha por hora" };
 
 export default async function Config() {
   const u = await requirePermission("bookings.manage");

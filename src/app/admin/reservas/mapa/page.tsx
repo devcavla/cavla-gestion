@@ -11,11 +11,11 @@ import { ReservasTabs } from "../tabs";
 
 export default async function MapPage() {
   const u = await requirePermission("facilities.manage");
-  const f = await db.facility.findUnique({ where: { slug: "barlovento" }, include: { units: { orderBy: { number: "asc" } }, mapPoints: true } });
+  const f = await db.facility.findUnique({ where: { slug: "barlovento" }, include: { units: { orderBy: [{ kind: "asc" }, { number: "asc" }] }, mapPoints: true } });
   if (!f) return <p className="card">Falta la instalación Barlovento.</p>;
   assertActivityInScope(u, f.activityId);
   const points = f.mapPoints.map((p) => ({ id: p.id, kind: p.kind, label: p.label, x: p.mapX, y: p.mapY }));
-  const units = f.units.map((x) => ({ id: x.id, number: x.number, label: x.label, hasGrill: x.hasGrill, x: x.mapX, y: x.mapY, busy: [] }));
+  const units = f.units.map((x) => ({ id: x.id, number: x.number, label: x.label, hasGrill: x.hasGrill, x: x.mapX, y: x.mapY, kind: x.kind, w: x.mapW, h: x.mapH, busy: [] }));
   return (
     <div className="space-y-5">
       <h1 className="h1">Mapa de parcelas · Barlovento</h1>
@@ -52,7 +52,7 @@ export default async function MapPage() {
           <tbody>
             {f.units.map((x) => (
               <tr key={x.id}>
-                <td className="font-semibold">{x.number}</td>
+                <td className="font-semibold">{x.kind === "COURT" ? "🏐" : x.number}</td>
                 <td colSpan={5}>
                   <ActionForm action={saveUnit.bind(null, x.id)} submit="Guardar" submitClass="btn btn-ghost btn-sm" className="flex flex-wrap items-center gap-3">
                     <input className="input w-48" name="label" defaultValue={x.label ?? ""} placeholder="Nombre" />

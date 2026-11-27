@@ -16,6 +16,6 @@ export async function barloventoData(fecha: string | undefined, opts: { showName
     facility: f, day, units,
     points: f.mapPoints.map((p) => ({ id: p.id, kind: p.kind, label: p.label, x: p.mapX, y: p.mapY })),
     mapUrl: f.mapFileId ? `/api/files/${f.mapFileId}` : null,
-    rates: { socio: r("UNIT_PER_DAY", "SOCIO"), noSocio: r("UNIT_PER_DAY", "NO_SOCIO"), grill: r("GRILL_PER_DAY", "NO_SOCIO"), grillSocio: r("GRILL_PER_DAY", "SOCIO") },
+    rates: { socio: r("UNIT_PER_DAY", "SOCIO"), noSocio: r("UNIT_PER_DAY", "NO_SOCIO"), grill: r("GRILL_PER_DAY", "NO_SOCIO"), grillSocio: r("GRILL_PER_DAY", "SOCIO"), court: r("COURT_PER_HOUR", "NO_SOCIO"), courtSocio: r("COURT_PER_HOUR", "SOCIO") },
   };
 }

@@ -22,7 +22,7 @@ export default async function BarloventoBoard({ searchParams }: { searchParams: 
   });
   return (
     <div className="space-y-5">
-      <h1 className="h1">Barlovento · asignación de parcelas</h1>
+      <h1 className="h1">Barlovento · parcelas y cancha de vóley</h1>
       <ReservasTabs u={u} active="/admin/reservas/barlovento" />
       {data.facility.description && <p className="card text-sm">{data.facility.description}</p>}
       <LocationCard name={data.facility.name} lat={data.facility.lat} lng={data.facility.lng} address={data.facility.address} />
@@ -36,7 +36,7 @@ export default async function BarloventoBoard({ searchParams }: { searchParams: 
           <tbody>
             {bookings.map((b) => (
               <tr key={b.id}>
-                <td className="font-semibold">{b.unit?.number}</td>
+                <td className="font-semibold">{b.unit?.kind === "COURT" ? `🏐 ${b.unit.label}` : b.unit?.number}</td>
                 <td>{b.startTime ? `${b.startTime}–${b.endTime ?? ""}` : "Día completo"}</td>
                 <td><Link className="link" href={`/admin/reservas/${b.id}`}>{b.contactName}</Link>{b.memberId && <span className="badge ml-1">socio</span>}</td>
                 <td>{b.contactDni ?? "—"}</td>

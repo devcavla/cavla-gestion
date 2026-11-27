@@ -57,4 +57,16 @@ describe("motor de reservas (DB real)", () => {
     const r = await Promise.allSettled([req("91111111"), req("92222222")]);
     expect(r.filter((x) => x.status === "fulfilled").length).toBe(1);
   });
+
+  it("Cancha de vóley: varios turnos el mismo día sin superponerse, cobra por hora", async () => {
+    const court = await db.unit.findFirstOrThrow({ where: { facility: { slug: "barlovento" }, kind: "COURT" } });
+    const p = { unitId: court.id, day: TEST_DAY, contactName: "Test", people: 8, useGrill: true };
+    const a = await createParcelBooking({ ...p, startTime: "10:00", endTime: "12:00" }, ctx);
+    await expect(createParcelBooking({ ...p, startTime: "11:00", endTime: "13:00" }, ctx)).rejects.toThrow(/reservada/);
+    await expect(createParcelBooking({ ...p, startTime: "12:00", endTime: "13:30" }, ctx)).resolves.toBeTruthy();
+    await expect(createParcelBooking({ ...p }, ctx)).rejects.toThrow(/horario/); // sin horario no se puede
+    const rate = await db.rate.findFirstOrThrow({ where: { facility: { slug: "barlovento" }, concept: "COURT_PER_HOUR", category: "NO_SOCIO", validTo: null } });
+    expect(Number(a.total)).toBe(Number(rate.amount) * 2);
+    expect(a.useGrill).toBe(false); // la cancha no tiene parrilla
+  });
 });

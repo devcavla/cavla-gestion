@@ -233,6 +233,7 @@ Reglas cargadas, todas editables en *Reservas → Configuración*:
 - No se puede asignar la misma parcela en horarios superpuestos.
 - Los socios eligen parcela desde su portal y ven sólo libre/ocupada, sin los nombres de otros socios.
 - La imagen se sube en *Reservas → Mapa de parcelas*, junto con los puntos de interés.
+- **Cancha de vóley:** es un sector más de Barlovento, dibujado como un rectángulo en el mapa. Se reserva **por horario** (desde / hasta), así que entran varios turnos por día sin superponerse. Se cobra **por hora**, con tarifa de socio y de no socio (valores de ejemplo, editables en Configuración), y no lleva parrilla.
 
 ### Rampa de la Sede Náutica
 
@@ -329,8 +330,8 @@ En AWS (App Runner, ECS o ALB), configurá el health check del contenedor contra
 pnpm test
 ```
 
-- **Unitarios** (`pnpm test`, 135 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
-- **Integración** (`pnpm test:int`, requiere `pnpm infra:up`). Corren contra Postgres real: concurrencia y sobreventa, DNI duplicado, precio de socio, superposición de parcelas y turnos de rampa.
+- **Unitarios** (`pnpm test`, 137 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
+- **Integración** (`pnpm test:int`, requiere `pnpm infra:up`). Corren contra Postgres real: concurrencia y sobreventa, DNI duplicado, precio de socio, superposición de parcelas, turnos de rampa y de la cancha de vóley.
 
 Archivos de tests:
 

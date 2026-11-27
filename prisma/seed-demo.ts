@@ -132,6 +132,18 @@ async function main() {
     }
   }
 
+  // ───── Cancha de vóley: un turno hoy ─────
+  const cancha = await db.unit.findFirst({ where: { facility: { slug: "barlovento" }, kind: "COURT" } });
+  if (cancha && (await db.booking.count({ where: { unitId: cancha.id } })) === 0) {
+    const m = await db.member.findUniqueOrThrow({ where: { number: 1003 } });
+    await db.booking.create({ data: {
+      code: "BAR-VOLEY1", facilityId: barlo.id, unitId: cancha.id, checkIn: today, checkOut: day(1), startTime: "17:00", endTime: "19:00", status: "CONFIRMED", channel: "PORTAL_SOCIO",
+      memberId: m.id, contactName: `${m.firstName} ${m.lastName}`, contactDni: m.dni, adultsMember: 10, total: 10000, paid: 10000, accessTokenHash: tok(),
+      lines: { create: [{ description: "Cancha de vóley 17:00–19:00 (2 h) – socio", quantity: 1, unitPrice: 10000, subtotal: 10000 }] },
+      payments: { create: { provider: "manual", method: "EFECTIVO", status: "APPROVED", amount: 10000 } },
+    } });
+  }
+
   // ───── Rampa: una solicitud a confirmar y un turno confirmado ─────
   const rampa = await db.facility.findUnique({ where: { slug: "rampa" }, include: { units: true } });
   if (rampa && (await db.booking.count({ where: { facilityId: rampa.id } })) === 0) {

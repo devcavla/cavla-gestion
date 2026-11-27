@@ -4,6 +4,7 @@ import { POINT_META, type MapPointView } from "./map-points";
 
 export type MapUnit = {
   id: string; number: number; label: string | null; hasGrill: boolean; x: number | null; y: number | null;
+  kind?: "PARCEL" | "COURT"; w?: number | null; h?: number | null;
   busy: { who: string; time: string | null; code: string; href?: string }[];
 };
 
@@ -19,17 +20,19 @@ export function ParcelMap({ units, mapUrl, mode = "view", selected, onSelect, on
   const pos = (u: MapUnit) => local[u.id] ?? (u.x != null && u.y != null ? { x: u.x, y: u.y } : null);
 
   const Pin = ({ u }: { u: MapUnit }) => {
-    const busy = u.busy.length > 0;
+    const court = u.kind === "COURT";
+    const busy = !court && u.busy.length > 0;
     const isSel = selected === u.id || placing === u.id;
     return (
       <button
         type="button"
         title={`Parcela ${u.number}${u.hasGrill ? " · parrilla" : ""}${busy ? ` · ${u.busy.map((b) => `${b.who}${b.time ? ` ${b.time}` : ""}`).join(", ")}` : " · libre"}`}
         onClick={(e) => { e.stopPropagation(); if (mode === "pick" && !busy) onSelect?.(u.id); if (mode === "edit") setPlacing(u.id); }}
-        className={`grid place-items-center rounded-full font-bold text-sm shadow-md border-2 transition w-9 h-9
-          ${isSel ? "bg-brand text-white border-white scale-125" : busy ? "bg-danger text-white border-white" : "bg-ok text-white border-white"}
-          ${mode === "pick" && busy ? "cursor-not-allowed opacity-80" : "cursor-pointer hover:scale-110"}`}
-      >{u.number}</button>
+        className={`grid place-items-center font-bold text-sm shadow-md border-2 transition
+          ${court ? "rounded-lg px-2 h-9 whitespace-nowrap" : "rounded-full w-9 h-9"}
+          ${isSel ? "bg-brand text-white border-white scale-110" : busy ? "bg-danger text-white border-white" : court && u.busy.length ? "bg-accent text-white border-white" : "bg-ok text-white border-white"}
+          ${mode === "pick" && busy ? "cursor-not-allowed opacity-80" : "cursor-pointer hover:scale-105"}`}
+      >{court ? `🏐 ${u.label ?? "Cancha"}${u.busy.length ? ` · ${u.busy.length} turno${u.busy.length > 1 ? "s" : ""}` : ""}` : u.number}</button>
     );
   };
 
@@ -37,6 +40,7 @@ export function ParcelMap({ units, mapUrl, mode = "view", selected, onSelect, on
     <div className="flex gap-4 text-xs text-muted mt-2">
       <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-ok inline-block" /> Libre</span>
       <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-danger inline-block" /> Asignada</span>
+      {units.some((u) => u.kind === "COURT") && <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-accent inline-block" /> Cancha con turnos (por horario)</span>}
       {(mode === "pick" || mode === "edit") && <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-brand inline-block" /> Seleccionada</span>}
     </div>
   );
@@ -78,6 +82,10 @@ export function ParcelMap({ units, mapUrl, mode = "view", selected, onSelect, on
             <span className="grid place-items-center w-8 h-8 rounded-full bg-white/90 shadow text-base">{POINT_META[p.kind]?.icon ?? "📍"}</span>
           </div>
         ))}
+        {units.filter((u) => u.kind === "COURT" && u.w && u.h).map((u) => { const p = pos(u); return p && (
+          <div key={`area-${u.id}`} className={`absolute border-2 rounded-md pointer-events-none ${selected === u.id ? "border-brand bg-brand/20" : u.busy.length ? "border-accent bg-accent/15" : "border-ok bg-ok/10"}`}
+            style={{ left: `${p.x - u.w! / 2}%`, top: `${p.y - u.h! / 2}%`, width: `${u.w}%`, height: `${u.h}%` }} />
+        ); })}
         {units.map((u) => { const p = pos(u); return p && (
           <div key={u.id} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${p.x}%`, top: `${p.y}%` }}><Pin u={u} /></div>
         ); })}

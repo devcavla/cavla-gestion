@@ -380,7 +380,7 @@ export async function saveRate(facilityId: string, _: ActionState, fd: FormData)
     const u = await requirePermission("facilities.manage");
     const f = await staffFacility(u, facilityId);
     const d = z.object({
-      concept: z.enum(["NIGHT_PER_PERSON", "ENTRY_PER_PERSON", "UNIT_PER_DAY", "GRILL_PER_DAY"]),
+      concept: z.enum(["NIGHT_PER_PERSON", "ENTRY_PER_PERSON", "UNIT_PER_DAY", "GRILL_PER_DAY", "COURT_PER_HOUR", "MANEUVER"]),
       category: z.enum(["SOCIO", "NO_SOCIO", "MENOR_SOCIO", "MENOR_NO_SOCIO"]),
       amount: z.coerce.number().min(0).max(10_000_000),
       validFrom: z.string(),

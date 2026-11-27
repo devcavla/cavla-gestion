@@ -90,3 +90,9 @@ describe("rampa: turnos", () => {
   });
   it("addMinutes", () => expect(addMinutes("09:45", 30)).toBe("10:15"));
 });
+
+import { hoursBetween } from "@/lib/booking/engine";
+describe("cancha: horas cobradas", () => {
+  it("2 h exactas", () => expect(hoursBetween("17:00", "19:00")).toBe(2));
+  it("redondea a la media hora hacia arriba", () => expect(hoursBetween("17:00", "18:10")).toBe(1.5));
+});

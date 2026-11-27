@@ -177,7 +177,7 @@ async function main() {
   const barlovento = await db.facility.upsert({
     where: { slug: "barlovento" },
     update: {},
-    create: { slug: "barlovento", name: "Barlovento", kind: "DAY_USE", capacity: 300, activityId: barlo.id, publicBooking: false, description: "Concesión con 13 parcelas numeradas, cada una con parrilla. Asignación por socio y por día." },
+    create: { slug: "barlovento", name: "Barlovento", kind: "DAY_USE", capacity: 300, activityId: barlo.id, publicBooking: false, description: "Concesión con 13 parcelas numeradas, cada una con parrilla, y cancha de vóley reservable por horario." },
   });
   if (barlovento.lat == null) {
     // Ubicación GPS (Google Maps: "BARLOVENTO", Villa La Angostura)
@@ -221,6 +221,21 @@ async function main() {
   }
 
   await ensureFacilityImage(barlovento.id, "barlovento-aerea.png", "Mapa");
+  // Cancha de vóley: sector de Barlovento reservable por horario (rectángulo rojo de la imagen aérea)
+  await db.unit.upsert({
+    where: { facilityId_number: { facilityId: barlovento.id, number: 100 } },
+    update: {},
+    create: { facilityId: barlovento.id, number: 100, kind: "COURT", label: "Cancha de vóley", hasGrill: false, membersOnly: false, maxPeople: 20, mapX: 51.0, mapY: 43.7, mapW: 24.5, mapH: 34.0 },
+  });
+  if ((await db.rate.count({ where: { facilityId: barlovento.id, concept: "COURT_PER_HOUR" } })) === 0) {
+    const validFrom = new Date("2026-01-01T00:00:00Z");
+    await db.rate.createMany({
+      data: [
+        { facilityId: barlovento.id, concept: "COURT_PER_HOUR", category: "SOCIO", amount: 5000, validFrom, label: "Cancha de vóley por hora – socio (ejemplo)" },
+        { facilityId: barlovento.id, concept: "COURT_PER_HOUR", category: "NO_SOCIO", amount: 10000, validFrom, label: "Cancha de vóley por hora – no socio (ejemplo)" },
+      ],
+    });
+  }
 
   // ───── Rampa de la Sede Náutica (condiciones del formulario "Solicitud de servicio de rampa") ─────
   const nautica = await db.activity.findUniqueOrThrow({ where: { slug: "nautica" } });

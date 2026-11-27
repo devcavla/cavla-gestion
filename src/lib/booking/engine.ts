@@ -197,7 +197,12 @@ export async function applyApprovedPayment(tx: Prisma.TransactionClient, payment
 
 export { nightsBetween };
 
-// ───────── Barlovento: parcelas numeradas por día ─────────
+// ───────── Barlovento: parcelas numeradas por día y cancha por horario ─────────
+/** Horas entre "HH:MM" (redondeado a media hora hacia arriba) */
+export function hoursBetween(a: string, b: string) {
+  const m = Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5)) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3, 5)));
+  return Math.ceil(m / 30) / 2;
+}
 export type ParcelBookingInput = {
   unitId: string;
   day: Date;
@@ -217,8 +222,11 @@ export async function createParcelBooking(input: ParcelBookingInput, ctx: Create
   if (!unit || !unit.active || unit.facility.kind !== "DAY_USE") throw new UserError("Parcela no disponible");
   const f = unit.facility;
   if (input.startTime && input.endTime && input.endTime <= input.startTime) throw new UserError("La hora de fin debe ser posterior al inicio");
+  const court = unit.kind === "COURT";
+  if (court && (!input.startTime || !input.endTime)) throw new UserError("Indicá el horario de la cancha (desde / hasta)");
   if (input.people < 1) throw new UserError("Indicá la cantidad de personas");
-  if (unit.maxPeople && input.people > unit.maxPeople) throw new UserError(`La parcela ${unit.number} admite hasta ${unit.maxPeople} personas`);
+  const unitName = court ? (unit.label ?? "La cancha") : `La parcela ${unit.number}`;
+  if (unit.maxPeople && input.people > unit.maxPeople) throw new UserError(`${unitName} admite hasta ${unit.maxPeople} personas`);
   if (input.day < addDays(new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z"), ctx.staffOverride ? -7 : 0)) throw new UserError("La fecha ya pasó");
   const closed = await closedDays(f.id, input.day, addDays(input.day, 1));
   if (closed.size) throw new UserError("Barlovento está cerrado ese día");
@@ -234,15 +242,18 @@ export async function createParcelBooking(input: ParcelBookingInput, ctx: Create
   }
   if ((unit.membersOnly || !f.publicBooking) && !member && !ctx.staffOverride) throw new UserError("Las parcelas son para socios");
 
-  // Tarifa: parcela por día (+ parrilla) según socio/no socio
+  // Tarifa: parcela por día (+ parrilla) o cancha por hora, según socio/no socio
   const cat = member ? "SOCIO" : "NO_SOCIO";
   const rates = await db.rate.findMany({
-    where: { facilityId: f.id, category: cat, concept: { in: ["UNIT_PER_DAY", "GRILL_PER_DAY"] }, validFrom: { lte: input.day }, OR: [{ validTo: null }, { validTo: { gt: input.day } }] },
+    where: { facilityId: f.id, category: cat, concept: { in: ["UNIT_PER_DAY", "GRILL_PER_DAY", "COURT_PER_HOUR"] }, validFrom: { lte: input.day }, OR: [{ validTo: null }, { validTo: { gt: input.day } }] },
     orderBy: { validFrom: "desc" },
   });
   const rate = (c: string) => Number(rates.find((r) => r.concept === c)?.amount ?? 0);
-  const lines = [{ description: `Parcela ${unit.number}${member ? " (socio)" : ""}`, quantity: 1, unitPrice: rate("UNIT_PER_DAY"), subtotal: rate("UNIT_PER_DAY") }];
-  if (input.useGrill && unit.hasGrill && rate("GRILL_PER_DAY") > 0) lines.push({ description: "Uso de parrilla", quantity: 1, unitPrice: rate("GRILL_PER_DAY"), subtotal: rate("GRILL_PER_DAY") });
+  const hours = court ? hoursBetween(input.startTime!, input.endTime!) : 0;
+  const lines = court
+    ? [{ description: `${unit.label ?? "Cancha"} ${input.startTime}–${input.endTime} (${hours} h)${member ? " – socio" : ""}`, quantity: 1, unitPrice: rate("COURT_PER_HOUR") * hours, subtotal: rate("COURT_PER_HOUR") * hours }]
+    : [{ description: `Parcela ${unit.number}${member ? " (socio)" : ""}`, quantity: 1, unitPrice: rate("UNIT_PER_DAY"), subtotal: rate("UNIT_PER_DAY") }];
+  if (!court && input.useGrill && unit.hasGrill && rate("GRILL_PER_DAY") > 0) lines.push({ description: "Uso de parrilla", quantity: 1, unitPrice: rate("GRILL_PER_DAY"), subtotal: rate("GRILL_PER_DAY") });
   const total = lines.reduce((a, l) => a + l.subtotal, 0);
   const { hash } = newAccessToken();
 
@@ -254,7 +265,7 @@ export async function createParcelBooking(input: ParcelBookingInput, ctx: Create
       select: { startTime: true, endTime: true, contactName: true },
     });
     const clash = sameDay.find((b) => timesOverlap(b, { startTime: input.startTime ?? null, endTime: input.endTime ?? null }));
-    if (clash) throw new UserError(`La parcela ${unit.number} ya está asignada ese día${clash.startTime ? ` (${clash.startTime}–${clash.endTime})` : ""}`);
+    if (clash) throw new UserError(`${unitName} ya está ${court ? "reservada" : "asignada"} ese día${clash.startTime ? ` (${clash.startTime}–${clash.endTime})` : ""}`);
 
     return tx.booking.create({
       data: {
@@ -274,7 +285,7 @@ export async function createParcelBooking(input: ParcelBookingInput, ctx: Create
         contactPhone: input.contactPhone ?? null,
         adultsMember: member ? input.people : 0,
         adultsNonMember: member ? 0 : input.people,
-        useGrill: input.useGrill && unit.hasGrill,
+        useGrill: !court && input.useGrill && unit.hasGrill,
         total,
         notes: input.notes ?? null,
         createdById: ctx.userId ?? null,

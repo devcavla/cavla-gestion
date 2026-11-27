@@ -124,7 +124,7 @@ async function main() {
     for (const [n, name, dniX, ppl, grill, total, paid] of parcels) {
       const m = await db.member.findUnique({ where: { dni: dniX } });
       await db.booking.create({ data: {
-        code: `BAR-DEMO${n}`, facilityId: barlo.id, unitId: barlo.units[n - 1].id, checkIn: today, checkOut: day(1), startTime: "11:00", endTime: "19:00",
+        code: `BAR-DEMO${n}`, facilityId: barlo.id, unitId: barlo.units[n - 1].id, checkIn: today, checkOut: day(1),
         status: paid ? "CONFIRMED" : "PENDING_PAYMENT", holdExpiresAt: paid ? null : new Date(Date.now() + 8 * 3600000), channel: "BACKOFFICE",
         memberId: m?.id ?? null, contactName: name, contactDni: dniX, adultsMember: m ? ppl : 0, adultsNonMember: m ? 0 : ppl, useGrill: grill, total, paid: paid ? total : 0, accessTokenHash: tok(),
         lines: { create: [{ description: `Parcela ${n}`, quantity: 1, unitPrice: total - (grill ? (m ? 5000 : 8000) : 0), subtotal: total - (grill ? (m ? 5000 : 8000) : 0) }, ...(grill ? [{ description: "Uso de parrilla", quantity: 1, unitPrice: m ? 5000 : 8000, subtotal: m ? 5000 : 8000 }] : [])] },
@@ -149,16 +149,16 @@ async function main() {
   if (rampa && (await db.booking.count({ where: { facilityId: rampa.id } })) === 0) {
     const det = (op: string, name: string, reg: string, len: string, beam: string, veh: string, p: number) => ({ operation: op, boatName: name, registration: reg, length: len, beam, vehicle: veh, people: p });
     await db.booking.create({ data: {
-      code: "RAM-DEMO01", facilityId: rampa.id, unitId: rampa.units[0]?.id, checkIn: day(3), checkOut: day(4), startTime: "10:00", endTime: "10:30", status: "REQUESTED", channel: "WEB_PUBLICA",
+      code: "RAM-DEMO01", facilityId: rampa.id, unitId: rampa.units[0]?.id, checkIn: day(3), checkOut: day(4), startTime: "10:00", endTime: "10:15", status: "REQUESTED", channel: "WEB_PUBLICA",
       contactName: "Martín Etchegoyen", contactPhone: "294 412-3344", contactEmail: "martin@ejemplo.com", contactDni: "27444555", adultsNonMember: 2, total: 40000, accessTokenHash: tok(),
       details: det("BOTADO", "Cormorán", "REY 12345", "6.5", "2.4", "CAMIONETA", 2), rulesAcceptedAt: new Date(), rulesVersion: 1,
-      lines: { create: [{ description: "Maniobra de botado (30 min)", quantity: 1, unitPrice: 40000, subtotal: 40000 }] },
+      lines: { create: [{ description: "Maniobra de botado (15 min)", quantity: 1, unitPrice: 40000, subtotal: 40000 }] },
     } });
     await db.booking.create({ data: {
-      code: "RAM-DEMO02", facilityId: rampa.id, unitId: rampa.units[0]?.id, checkIn: day(1), checkOut: day(2), startTime: "16:00", endTime: "16:30", status: "CONFIRMED", channel: "PORTAL_SOCIO", memberId: socio.id,
+      code: "RAM-DEMO02", facilityId: rampa.id, unitId: rampa.units[0]?.id, checkIn: day(1), checkOut: day(2), startTime: "16:00", endTime: "16:15", status: "CONFIRMED", channel: "PORTAL_SOCIO", memberId: socio.id,
       contactName: "Juan Pérez", contactPhone: "294 455-0001", contactDni: socio.dni, adultsMember: 3, total: 40000, paid: 40000, insuranceOk: true, accessTokenHash: tok(),
       details: det("VARADO", "Nahuel II", "REY 98765", "7.2", "2.6", "DOBLE_TRACCION", 3), rulesAcceptedAt: new Date(), rulesVersion: 1,
-      lines: { create: [{ description: "Maniobra de varado (30 min) – socio", quantity: 1, unitPrice: 40000, subtotal: 40000 }] },
+      lines: { create: [{ description: "Maniobra de varado (15 min) – socio", quantity: 1, unitPrice: 40000, subtotal: 40000 }] },
       payments: { create: { provider: "manual", method: "TRANSFERENCIA", status: "APPROVED", amount: 40000 } },
     } });
   }

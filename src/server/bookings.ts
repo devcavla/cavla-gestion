@@ -590,7 +590,7 @@ export async function confirmRampSlot(bookingId: string, _: ActionState, fd: For
   });
 }
 
-/** Excedente: cada turno adicional (30 min) se cobra igual que una maniobra */
+/** Excedente: cada turno adicional (de slotMinutes) se cobra igual que una maniobra */
 export async function addRampExtra(bookingId: string, _: ActionState, fd: FormData) {
   return run(async () => {
     const u = await requirePermission("payments.manage");

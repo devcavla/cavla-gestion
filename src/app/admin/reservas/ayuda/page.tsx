@@ -1,8 +1,12 @@
 import { requirePermission } from "@/lib/session";
+import { db } from "@/lib/db";
+import { readRampSettings } from "@/lib/booking/rules";
 import { ReservasTabs } from "../tabs";
 
 export default async function Ayuda() {
   const u = await requirePermission("bookings.read");
+  const ramp = await db.facility.findFirst({ where: { kind: "RAMP" }, select: { settings: true } });
+  const rs = readRampSettings(ramp?.settings);
   return (
     <div className="space-y-5 max-w-3xl">
       <h1 className="h1">¿Cómo funciona una reserva?</h1>
@@ -32,17 +36,17 @@ export default async function Ayuda() {
         <h2 className="h2 mt-2">Barlovento: parcelas</h2>
         <ul className="list-disc pl-5 space-y-1">
           <li>13 parcelas numeradas, cada una con parrilla <b>opcional y paga</b>.</li>
-          <li>En <b>Barlovento · parcelas</b> elegís el día, tocás una parcela <b>verde</b> (libre) en el mapa y cargás el responsable: nº de socio (se completa nombre y DNI solo) o nombre, DNI y teléfono si no es socio. Opcional: horario (si se usa por turnos), personas, parrilla.</li>
+          <li>Las parcelas se asignan por <b>día completo</b> (la cancha de vóley, en cambio, por horario). En <b>Barlovento</b> elegís el día, tocás una parcela <b>verde</b> (libre) en el mapa y cargás el responsable: nº de socio (se completa nombre y DNI solo) o nombre, DNI y teléfono si no es socio. Opcional: personas y parrilla.</li>
           <li>Abajo queda la <b>planilla del día</b>: parcela, horario, responsable, DNI, personas, parrilla, cobro y estado. Desde cada fila cobrás (Registrar pago) y hacés check-in.</li>
           <li>Los socios pueden pedir parcela desde su portal: ven sólo libre/ocupada (no los nombres de otros socios).</li>
         </ul>
 
         <h2 className="h2 mt-2">Rampa del Náutico (botado / varado)</h2>
         <ol className="list-decimal pl-5 space-y-1">
-          <li><b>Solicitud</b> (web <code>/reservas/rampa</code>, portal del socio o carga del club): fecha, operación, embarcación (nombre, matrícula/REY, eslora, manga), vehículo, personas y aceptación de las condiciones. Puede proponer un turno libre de 30 min, que queda retenido.</li>
+          <li><b>Solicitud</b> (web <code>/reservas/rampa</code>, portal del socio o carga del club): fecha, operación, embarcación (nombre, matrícula/REY, eslora, manga), vehículo, personas y aceptación de las condiciones. Puede proponer un turno libre de {rs.slotMinutes} min, que queda retenido.</li>
           <li><b>El club confirma</b> (hasta 72 h) en <i>Rampa náutica</i>: confirma el turno propuesto o asigna otro. Pasa a <i>pendiente de pago</i>.</li>
           <li><b>Pago</b>: 4 cuotas sociales por maniobra. Con el pago aprobado el turno queda <b>confirmado</b>. Validá también la <b>póliza de seguro RC</b> (no repetición a favor del CAVLA).</li>
-          <li><b>Maniobra</b>: check-in → finalizar. Si excede los 30 min, <b>Cargar excedente</b> (4 cuotas por cada 30 min extra) y registrar el cobro.</li>
+          <li><b>Maniobra</b>: check-in → finalizar. Si excede los {rs.slotMinutes} min, <b>Cargar excedente</b> (4 cuotas por cada {rs.slotMinutes} min extra) y registrar el cobro.</li>
           <li>El estacionamiento es exclusivo de socios y los trailers se retiran después de la maniobra.</li>
         </ol>
 

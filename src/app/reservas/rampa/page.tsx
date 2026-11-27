@@ -20,7 +20,7 @@ export default async function PublicRamp() {
         <p className="text-xs text-muted">Turnos de {d.settings.slotMinutes} min entre las {d.settings.openTime} y las {d.settings.closeTime}. El club confirma fecha y hora dentro de las {d.settings.confirmHours} h; el turno queda reservado al abonar.</p>
       </div>
       <RampMap mapUrl={d.mapUrl} generalUrl={d.generalUrl} x={unit?.mapX ?? null} y={unit?.mapY ?? null} />
-      <RampForm action={requestRamp} slots={d.slots} busy={d.busy} closed={d.closed} minDate={d.minDate} maxDate={d.maxDate} rulesText={d.facility.rulesText ?? ""} rates={d.rates} />
+      <RampForm action={requestRamp} slots={d.slots} busy={d.busy} closed={d.closed} minDate={d.minDate} maxDate={d.maxDate} rulesText={d.facility.rulesText ?? ""} rates={d.rates} slotMinutes={d.settings.slotMinutes} />
     </div>
   );
 }

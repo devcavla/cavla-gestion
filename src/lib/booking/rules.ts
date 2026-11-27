@@ -116,7 +116,7 @@ export function timesOverlap(a: { startTime: string | null; endTime: string | nu
 
 // ───────── Rampa ─────────
 export type RampSettings = { openTime: string; closeTime: string; slotMinutes: number; minLeadHours: number; confirmHours: number };
-export const DEFAULT_RAMP: RampSettings = { openTime: "08:00", closeTime: "19:00", slotMinutes: 30, minLeadHours: 24, confirmHours: 72 };
+export const DEFAULT_RAMP: RampSettings = { openTime: "08:00", closeTime: "19:00", slotMinutes: 15, minLeadHours: 24, confirmHours: 72 };
 
 export function readRampSettings(raw: unknown): RampSettings {
   const o = (raw && typeof raw === "object" ? raw : {}) as Partial<RampSettings>;

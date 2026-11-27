@@ -39,10 +39,14 @@ export function ParcelAssign({ units, mapUrl, date, action, staff, basePath, rat
         )}
         <input type="hidden" name="unitId" value={unitId ?? ""} />
         <input type="hidden" name="date" value={date} />
-        <div className="grid grid-cols-2 gap-2">
-          <label><span className="label">Desde{court ? " *" : ""}</span><input key={`s-${unitId}`} className="input" type="time" name="startTime" step={1800} required={court} /></label>
-          <label><span className="label">Hasta{court ? " *" : ""}</span><input key={`e-${unitId}`} className="input" type="time" name="endTime" step={1800} required={court} /></label>
-        </div>
+        {court ? (
+          <div className="grid grid-cols-2 gap-2">
+            <label><span className="label">Desde</span><input key={`s-${unitId}`} className="input" type="time" name="startTime" step={1800} required /></label>
+            <label><span className="label">Hasta</span><input key={`e-${unitId}`} className="input" type="time" name="endTime" step={1800} required /></label>
+          </div>
+        ) : unit ? (
+          <p className="text-xs rounded-lg bg-brand-50 p-2">La parcela se reserva por <b>día completo</b>.</p>
+        ) : null}
         {staff && (
           <>
             <label className="block"><span className="label">Nº de socio responsable</span><input className="input" type="number" name="memberNumber" placeholder="Si es socio" /></label>

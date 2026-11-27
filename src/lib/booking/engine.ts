@@ -224,6 +224,9 @@ export async function createParcelBooking(input: ParcelBookingInput, ctx: Create
   if (input.startTime && input.endTime && input.endTime <= input.startTime) throw new UserError("La hora de fin debe ser posterior al inicio");
   const court = unit.kind === "COURT";
   if (court && (!input.startTime || !input.endTime)) throw new UserError("Indicá el horario de la cancha (desde / hasta)");
+  // Las parcelas se asignan por día completo: se ignora cualquier horario que llegue del cliente
+  const startTime = court ? input.startTime! : null;
+  const endTime = court ? input.endTime! : null;
   if (input.people < 1) throw new UserError("Indicá la cantidad de personas");
   const unitName = court ? (unit.label ?? "La cancha") : `La parcela ${unit.number}`;
   if (unit.maxPeople && input.people > unit.maxPeople) throw new UserError(`${unitName} admite hasta ${unit.maxPeople} personas`);
@@ -264,7 +267,7 @@ export async function createParcelBooking(input: ParcelBookingInput, ctx: Create
       where: { unitId: unit.id, checkIn: input.day, OR: [{ status: { in: ["CONFIRMED", "CHECKED_IN"] } }, { status: "PENDING_PAYMENT", holdExpiresAt: { gt: new Date() } }] },
       select: { startTime: true, endTime: true, contactName: true },
     });
-    const clash = sameDay.find((b) => timesOverlap(b, { startTime: input.startTime ?? null, endTime: input.endTime ?? null }));
+    const clash = sameDay.find((b) => timesOverlap(b, { startTime, endTime }));
     if (clash) throw new UserError(`${unitName} ya está ${court ? "reservada" : "asignada"} ese día${clash.startTime ? ` (${clash.startTime}–${clash.endTime})` : ""}`);
 
     return tx.booking.create({
@@ -274,8 +277,8 @@ export async function createParcelBooking(input: ParcelBookingInput, ctx: Create
         unitId: unit.id,
         checkIn: input.day,
         checkOut: addDays(input.day, 1),
-        startTime: input.startTime ?? null,
-        endTime: input.endTime ?? null,
+        startTime,
+        endTime,
         status: total === 0 ? "CONFIRMED" : "PENDING_PAYMENT",
         holdExpiresAt: total === 0 ? null : new Date(Date.now() + 24 * 3600000),
         channel: ctx.channel,

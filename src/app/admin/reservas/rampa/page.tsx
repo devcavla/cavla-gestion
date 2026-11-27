@@ -97,7 +97,7 @@ export default async function RampAgenda({ searchParams }: { searchParams: Promi
       {manage && (
         <details className="card">
           <summary className="cursor-pointer font-medium text-brand">+ Cargar solicitud desde el club (teléfono / WhatsApp)</summary>
-          <div className="mt-4"><RampForm action={requestRamp} slots={d.slots} busy={d.busy} closed={d.closed} minDate={d.minDate} maxDate={d.maxDate} rulesText={d.facility.rulesText ?? ""} rates={d.rates} staff /></div>
+          <div className="mt-4"><RampForm action={requestRamp} slots={d.slots} busy={d.busy} closed={d.closed} minDate={d.minDate} maxDate={d.maxDate} rulesText={d.facility.rulesText ?? ""} rates={d.rates} slotMinutes={d.settings.slotMinutes} staff /></div>
         </details>
       )}
     </div>

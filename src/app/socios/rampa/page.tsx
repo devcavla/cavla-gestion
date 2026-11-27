@@ -17,7 +17,7 @@ export default async function MemberRamp() {
       <h1 className="h1">{d.facility.name}</h1>
       {m.status !== "ACTIVO" && <p className="card text-sm text-accent">Tu ficha figura como {m.status}: se aplicará tarifa de no socio. Regularizá en secretaría.</p>}
       <RampMap mapUrl={d.mapUrl} generalUrl={d.generalUrl} x={unit?.mapX ?? null} y={unit?.mapY ?? null} />
-      <RampForm action={requestRamp} slots={d.slots} busy={d.busy} closed={d.closed} minDate={d.minDate} maxDate={d.maxDate} rulesText={d.facility.rulesText ?? ""} rates={d.rates}
+      <RampForm action={requestRamp} slots={d.slots} busy={d.busy} closed={d.closed} minDate={d.minDate} maxDate={d.maxDate} rulesText={d.facility.rulesText ?? ""} rates={d.rates} slotMinutes={d.settings.slotMinutes}
         contact={{ name: `${m.firstName} ${m.lastName}`, phone: m.phone ?? "", email: m.email ?? u.email, dni: m.dni }} />
     </div>
   );

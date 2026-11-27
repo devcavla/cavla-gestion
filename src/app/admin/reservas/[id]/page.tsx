@@ -118,7 +118,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
               {manage && active && <ActionForm action={setInsurance.bind(null, b.id, !b.insuranceOk)} submit={b.insuranceOk ? "Marcar pendiente" : "Validar seguro"} submitClass="btn btn-ghost btn-sm" />}
               {pay && ["CONFIRMED", "CHECKED_IN", "COMPLETED"].includes(b.status) && (
                 <ActionForm action={addRampExtra.bind(null, b.id)} submit="Cargar excedente" submitClass="btn btn-ghost btn-sm" className="flex gap-2 items-end border-t border-border pt-3">
-                  <label className="text-xs text-muted">Turnos extra de 30 min<input className="input w-24" type="number" name="blocks" min={1} max={10} defaultValue={1} /></label>
+                  <label className="text-xs text-muted">Turnos extra de {readRampSettings(b.facility.settings).slotMinutes} min<input className="input w-24" type="number" name="blocks" min={1} max={10} defaultValue={1} /></label>
                 </ActionForm>
               )}
             </div>

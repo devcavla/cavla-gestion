@@ -245,13 +245,13 @@ async function main() {
     create: {
       slug: "rampa", name: "Rampa · Sede Náutica", kind: "RAMP", capacity: 1, activityId: nautica.id, publicBooking: true,
       description: "Servicio de rampa y varadero de la Sede Náutica del CAVLA: botado (bajar) y varado (sacar) de embarcaciones.",
-      settings: { openTime: "08:00", closeTime: "19:00", slotMinutes: 30, minLeadHours: 24, confirmHours: 72 },
+      settings: { openTime: "08:00", closeTime: "19:00", slotMinutes: 15, minLeadHours: 24, confirmHours: 72 },
       paymentInfo: "Transferencia a la cuenta del Club Andino Villa La Angostura. Alias: CLUBANDINOVLA. Subí el comprobante en tu solicitud.",
       rulesText: [
         "La reserva del turno queda confirmada al abonar el importe del servicio.",
         "El uso de la rampa tiene un valor de 4 cuotas sociales de adulto por maniobra.",
         "Por razones de fuerza mayor el CAVLA puede reprogramar la fecha y hora del servicio.",
-        "La maniobra tiene un límite de 30 minutos; si se excede, se abonan 4 cuotas por cada 30 minutos adicionales.",
+        "La maniobra tiene un límite de 15 minutos por socio; si se excede, se abonan 4 cuotas por cada 15 minutos adicionales.",
         "El usuario debe contar con lingas si la maniobra lo requiere según el nivel del lago.",
         "Recibida la solicitud, el CAVLA confirma fecha y hora dentro de las 72 hs.",
         "El estacionamiento es de uso exclusivo de socios del CAVLA.",

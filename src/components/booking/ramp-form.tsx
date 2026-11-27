@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 
 type State = { error?: string; ok?: string } | undefined;
 
-export function RampForm({ action, slots, busy, closed, minDate, maxDate, rulesText, contact, rates, staff = false }: {
+export function RampForm({ action, slots, busy, closed, minDate, maxDate, rulesText, contact, rates, slotMinutes, staff = false }: {
   action: (s: State, fd: FormData) => Promise<State>;
   slots: { start: string; end: string }[];
   busy: Record<string, string[]>;
@@ -12,6 +12,7 @@ export function RampForm({ action, slots, busy, closed, minDate, maxDate, rulesT
   rulesText: string;
   contact?: { name: string; phone?: string; email?: string; dni?: string };
   rates: { socio: number; noSocio: number };
+  slotMinutes: number;
   staff?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -33,7 +34,7 @@ export function RampForm({ action, slots, busy, closed, minDate, maxDate, rulesT
         </div>
         {date && (isClosed ? <p className="text-sm text-danger">La rampa no opera ese día.</p> : (
           <>
-            <p className="text-xs text-muted">Turno preferido (opcional): el club lo confirma o te propone otro. Cada maniobra dura hasta 30 min.</p>
+            <p className="text-xs text-muted">Turno preferido (opcional): el club lo confirma o te propone otro. Cada maniobra dura hasta {slotMinutes} min.</p>
             <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-2">
               {slots.map((s) => {
                 const busyS = taken.has(s.start);

@@ -77,16 +77,19 @@ describe("Barlovento: superposición de horarios en una parcela", () => {
 
 import { rampSlots, isValidSlot, addMinutes, DEFAULT_RAMP } from "@/lib/booking/rules";
 describe("rampa: turnos", () => {
-  it("turnos de 30 min de 08:00 a 19:00 → 22 turnos, el último 18:30–19:00", () => {
+  it("turnos de 15 min de 08:00 a 19:00 → 44 turnos, el último 18:45–19:00", () => {
     const s = rampSlots(DEFAULT_RAMP);
-    expect(s).toHaveLength(22);
-    expect(s[0]).toEqual({ start: "08:00", end: "08:30" });
-    expect(s.at(-1)).toEqual({ start: "18:30", end: "19:00" });
+    expect(s).toHaveLength(44);
+    expect(s[0]).toEqual({ start: "08:00", end: "08:15" });
+    expect(s.at(-1)).toEqual({ start: "18:45", end: "19:00" });
   });
   it("sólo acepta turnos alineados a la grilla y dentro del horario", () => {
-    expect(isValidSlot("10:30", DEFAULT_RAMP)).toBe(true);
-    expect(isValidSlot("10:15", DEFAULT_RAMP)).toBe(false);
-    expect(isValidSlot("19:00", DEFAULT_RAMP)).toBe(false);
+    expect(isValidSlot("10:15", DEFAULT_RAMP)).toBe(true);
+    expect(isValidSlot("10:20", DEFAULT_RAMP)).toBe(false);
+    expect(isValidSlot("19:00", DEFAULT_RAMP)).toBe(false); // el último turno termina a las 19
+  });
+  it("la duración es configurable: con 30 min quedan 22 turnos", () => {
+    expect(rampSlots({ ...DEFAULT_RAMP, slotMinutes: 30 })).toHaveLength(22);
   });
   it("addMinutes", () => expect(addMinutes("09:45", 30)).toBe("10:15"));
 });

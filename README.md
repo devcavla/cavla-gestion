@@ -228,7 +228,7 @@ Reglas cargadas, todas editables en *Reservas → Configuración*:
 - **13 parcelas numeradas** (de norte a sur), cada una con **parrilla opcional y paga**, ubicadas sobre la **imagen aérea**.
 - **Puntos de interés:** baños, cartelería, acceso, estacionamiento y agua.
 - **Ubicación GPS** con botón "Cómo llegar".
-- En *Reservas → Barlovento* se elige el día, se toca una parcela libre (verde) y se carga el **responsable** (nº de socio, o nombre, DNI y teléfono), el horario, la cantidad de personas y la parrilla.
+- En *Reservas → Barlovento* se elige el día, se toca una parcela libre (verde) y se carga el **responsable** (nº de socio, o nombre, DNI y teléfono), la cantidad de personas y la parrilla. **Las parcelas se asignan por día completo**; sólo la cancha de vóley se reserva por horario.
 - **Planilla del día:** parcela, horario, responsable, DNI, personas, parrilla, cobro y estado.
 - No se puede asignar la misma parcela en horarios superpuestos.
 - Los socios eligen parcela desde su portal y ven sólo libre/ocupada, sin los nombres de otros socios.
@@ -239,10 +239,10 @@ Reglas cargadas, todas editables en *Reservas → Configuración*:
 
 Reemplaza el formulario "Solicitud de servicio de rampa":
 
-1. **Solicitud** en `/reservas/rampa`, desde el portal del socio o cargada por el club. Pide fecha, botado o varado, la embarcación (nombre, matrícula/REY, eslora, manga), el vehículo, las personas y la aceptación de las condiciones. Se puede proponer un **turno de 30 minutos**, que queda retenido.
+1. **Solicitud** en `/reservas/rampa`, desde el portal del socio o cargada por el club. Pide fecha, botado o varado, la embarcación (nombre, matrícula/REY, eslora, manga), el vehículo, las personas y la aceptación de las condiciones. Se puede proponer un **turno de 15 minutos**, que queda retenido.
 2. **El club confirma o reasigna el turno** (plazo: 72 h) en *Reservas → Rampa náutica*, desde la agenda del día. La reserva pasa a pendiente de pago.
 3. **Pago** (4 cuotas sociales; el valor es editable): con el pago aprobado, el turno queda **confirmado**. El titular sube la **póliza de seguro RC** y el staff la valida.
-4. **Maniobra:** check-in. Si se pasa de los 30 minutos, **excedente** (4 cuotas por cada 30 minutos extra).
+4. **Maniobra:** check-in. Si se pasa de los 15 minutos, **excedente** (4 cuotas por cada 15 minutos extra).
 
 Turnos, horario (08–19), anticipación y condiciones se editan en Configuración. Las imágenes del Náutico y de Barlovento están en `prisma/assets/`, y el seed las sube al storage.
 

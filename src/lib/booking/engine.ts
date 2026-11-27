@@ -4,6 +4,7 @@ import type { BookingChannel, Prisma } from "@prisma/client";
 import { db } from "../db";
 import { addDays, nightsBetween } from "../dates";
 import { UserError } from "../action";
+import { recordPaymentInCash } from "../cash";
 import { checkBookingWindow, holdUntil, quote, readSettings, resolveGuest, timesOverlap, readRampSettings, isValidSlot, addMinutes, type GuestIn, type PriceCategory } from "./rules";
 
 export const ACTIVE_STATUSES = ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"] as const;
@@ -184,8 +185,8 @@ export async function availability(facilityId: string, from: Date, to: Date) {
   });
 }
 
-/** Aplica un pago aprobado (idempotente por payment.id) y confirma si se completó el total */
-export async function applyApprovedPayment(tx: Prisma.TransactionClient, paymentId: string) {
+/** Aplica un pago aprobado (idempotente por payment.id), confirma si se completó el total y lo registra en caja */
+export async function applyApprovedPayment(tx: Prisma.TransactionClient, paymentId: string, userId?: string | null) {
   const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { booking: true } });
   const paid = Number(p.booking.paid) + Number(p.amount);
   const confirm = paid >= Number(p.booking.total) && p.booking.status === "PENDING_PAYMENT";
@@ -193,6 +194,7 @@ export async function applyApprovedPayment(tx: Prisma.TransactionClient, payment
     where: { id: p.bookingId },
     data: { paid, ...(confirm ? { status: "CONFIRMED", holdExpiresAt: null } : {}) },
   });
+  await recordPaymentInCash(tx, paymentId, userId);
 }
 
 export { nightsBetween };

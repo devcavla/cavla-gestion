@@ -74,11 +74,12 @@ model Activity {
   tracksAttendance Boolean  @default(true) // si corresponde tomar presente
   createdAt        DateTime @default(now())
 
-  staff       StaffActivity[]
-  groups      ActivityGroup[]
-  facilities  Facility[]
-  inventory   InventoryItem[]
-  scopedUsers User[]          @relation("UserActivityScope")
+  staff         StaffActivity[]
+  groups        ActivityGroup[]
+  facilities    Facility[]
+  inventory     InventoryItem[]
+  cashMovements CashMovement[]
+  scopedUsers   User[]          @relation("UserActivityScope")
 }
 
 // ───────────────────────── Personal (profesores, instructores, guías) ─────────────────────────
@@ -98,8 +99,9 @@ model Staff {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  activities StaffActivity[]
-  slots      ScheduleSlot[]
+  activities    StaffActivity[]
+  slots         ScheduleSlot[]
+  cashMovements CashMovement[]
 }
 
 // Ficha unificada del profesor dentro de un área (nivel, certificación, vencimientos)
@@ -149,31 +151,37 @@ model Member {
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  user        User?
-  enrollments Enrollment[]
-  bookings    Booking[]
-  attendance  Attendance[]
-  loans       InventoryLoan[]
+  user          User?
+  enrollments   Enrollment[]
+  bookings      Booking[]
+  attendance    Attendance[]
+  loans         InventoryLoan[]
+  cashMovements CashMovement[]
 }
 
 // ───────────────────────── Grupos / clases y horarios ─────────────────────────
 
 model ActivityGroup {
-  id          String   @id @default(cuid())
-  activityId  String
-  activity    Activity @relation(fields: [activityId], references: [id])
-  name        String // ej. "Ski Infantil Intermedio"
-  level       String? // uno de Activity.studentLevels
-  ageMin      Int?
-  ageMax      Int?
-  capacity    Int?
-  membersOnly Boolean  @default(false)
-  season      String? // ej. "Invierno 2026"
-  active      Boolean  @default(true)
+  id            String    @id @default(cuid())
+  activityId    String
+  activity      Activity  @relation(fields: [activityId], references: [id])
+  name          String // ej. "Ski Infantil Intermedio"
+  level         String? // uno de Activity.studentLevels
+  ageMin        Int?
+  ageMax        Int?
+  capacity      Int?
+  membersOnly   Boolean   @default(false)
+  season        String? // ej. "Invierno 2026"
+  description   String? // qué incluye (transporte, campamentos…)
+  startDate     DateTime? // inicio del período (colonias, cursos)
+  endDate       DateTime?
+  enrollmentUrl String? // formulario externo, mientras no se inscriba desde el sistema
+  active        Boolean   @default(true)
 
   slots       ScheduleSlot[]
   enrollments Enrollment[]
   sessions    ClassSession[]
+  fees        GroupFee[]
 }
 
 model ScheduleSlot {
@@ -482,6 +490,7 @@ model Payment {
   receiptFileId String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
+  cashMovement  CashMovement?
 }
 
 // ───────────────────────── Archivos (S3) ─────────────────────────
@@ -599,4 +608,92 @@ model MapPoint {
   notes      String?
   mapX       Float
   mapY       Float
+}
+
+/// Cuota/arancel de un grupo (ej. "Enero 2027"). No se borran: se desactivan, para conservar el historial.
+model GroupFee {
+  id              String        @id @default(cuid())
+  groupId         String
+  group           ActivityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  label           String // "Enero 2027"
+  amount          Decimal       @db.Decimal(12, 2) // socio
+  amountNonMember Decimal?      @db.Decimal(12, 2) // si el grupo acepta no socios
+  period          String? // "2027-01", para ordenar y reportar
+  notes           String?
+  active          Boolean       @default(true)
+
+  @@index([groupId, active])
+}
+
+// ───────────────────────── Caja (ingresos y egresos) ─────────────────────────
+
+enum AccountKind {
+  EFECTIVO
+  BANCO
+  MERCADOPAGO
+  OTRO
+}
+
+model CashAccount {
+  id      String      @id @default(cuid())
+  name    String
+  kind    AccountKind
+  initial Decimal     @default(0) @db.Decimal(12, 2) // saldo al empezar a usar el sistema
+  active  Boolean     @default(true)
+  order   Int         @default(0)
+
+  movements CashMovement[]
+}
+
+enum MovementDirection {
+  INGRESO
+  EGRESO
+}
+
+model CashCategory {
+  id        String            @id @default(cuid())
+  key       String            @unique // reservas, cuotas, honorarios…
+  name      String
+  direction MovementDirection
+  system    Boolean           @default(false) // las usa el sistema para los movimientos automáticos
+  active    Boolean           @default(true)
+  order     Int               @default(0)
+
+  movements CashMovement[]
+}
+
+/// Movimiento de caja. Los de reservas se generan solos al aprobarse un pago.
+/// No se borran: se anulan (voidedAt), para que la caja sea auditable.
+model CashMovement {
+  id         String            @id @default(cuid())
+  date       DateTime // día del movimiento (00:00 UTC)
+  direction  MovementDirection
+  amount     Decimal           @db.Decimal(12, 2)
+  concept    String
+  accountId  String
+  account    CashAccount       @relation(fields: [accountId], references: [id])
+  categoryId String
+  category   CashCategory      @relation(fields: [categoryId], references: [id])
+  activityId String? // área, para el alcance por usuario y los reportes
+  activity   Activity?         @relation(fields: [activityId], references: [id])
+
+  // Origen: si vino de un pago de reserva queda atado (unique = nunca se duplica)
+  paymentId String?  @unique
+  payment   Payment? @relation(fields: [paymentId], references: [id])
+  memberId  String?
+  member    Member?  @relation(fields: [memberId], references: [id])
+  staffId   String?
+  staff     Staff?   @relation(fields: [staffId], references: [id])
+
+  receiptFileId String?
+  notes         String?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  voidedAt      DateTime?
+  voidReason    String?
+  voidedById    String?
+
+  @@index([date, direction])
+  @@index([activityId, date])
+  @@index([accountId, date])
 }

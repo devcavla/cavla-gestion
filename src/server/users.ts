@@ -20,7 +20,7 @@ const userSchema = z.object({
 
 export async function saveUser(id: string | null, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("users.manage");
+    const u = await requirePermission("users.manage", { action: true });
     const d = userSchema.parse({
       name: fd.get("name"), email: fd.get("email"), roleId: fd.get("roleId"), memberNumber: fd.get("memberNumber"), active: fd.get("active"), password: fd.get("password"),
     });
@@ -63,7 +63,7 @@ export async function saveUser(id: string | null, _: ActionState, fd: FormData) 
 
 export async function saveRole(id: string | null, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("users.manage");
+    const u = await requirePermission("users.manage", { action: true });
     const name = reqStr().parse(fd.get("name"));
     const description = optStr.parse(fd.get("description")) ?? null;
     const perms = fd.getAll("permissions").map(String).filter((p) => p in PERMISSIONS);

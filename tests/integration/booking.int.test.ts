@@ -41,12 +41,17 @@ describe("motor de reservas (DB real)", () => {
     expect(Number(booking.total)).toBe(Number(rate.amount));
   });
 
-  it("Barlovento: la misma parcela no se asigna dos veces el mismo día en horario superpuesto", async () => {
+  it("Barlovento: la parcela es por día completo, una sola por día", async () => {
     const unit = await db.unit.findFirstOrThrow({ where: { facility: { slug: "barlovento" }, number: 13 } });
     const p = { unitId: unit.id, day: TEST_DAY, contactName: "Test", people: 4, useGrill: true };
-    const r = await Promise.allSettled([createParcelBooking({ ...p, startTime: "10:00", endTime: "15:00" }, ctx), createParcelBooking({ ...p, startTime: "14:00", endTime: "18:00" }, ctx)]);
+    const r = await Promise.allSettled([createParcelBooking({ ...p }, ctx), createParcelBooking({ ...p }, ctx)]);
     expect(r.filter((x) => x.status === "fulfilled").length).toBe(1);
-    await expect(createParcelBooking({ ...p, startTime: "19:00", endTime: "22:00" }, ctx)).resolves.toBeTruthy(); // turno que no se superpone: sí
+    const ok = r.find((x) => x.status === "fulfilled") as PromiseFulfilledResult<{ startTime: string | null }>;
+    expect(ok.value.startTime).toBeNull(); // sin horario: ocupa todo el día
+    // Aunque manden horario desde el cliente, la parcela ya está tomada ese día
+    await expect(createParcelBooking({ ...p, startTime: "19:00", endTime: "22:00" }, ctx)).rejects.toThrow(/ya está asignada/);
+    // Otro día sí
+    await expect(createParcelBooking({ ...p, day: addDays(TEST_DAY, 1) }, ctx)).resolves.toBeTruthy();
   });
 
   it("Rampa: dos solicitudes concurrentes para el mismo turno → sólo una lo retiene", async () => {

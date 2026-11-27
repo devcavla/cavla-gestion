@@ -25,7 +25,7 @@ const staffSchema = z.object({
 export async function saveStaff(id: string | null, _: ActionState, fd: FormData) {
   let newId: string | null = null;
   const r = await run(async () => {
-    const u = await requirePermission("staff.manage");
+    const u = await requirePermission("staff.manage", { action: true });
     const d = staffSchema.parse(obj(fd));
     const data = { ...d, dni: d.dni ?? null, email: d.email ?? null, phone: d.phone ?? null, birthDate: d.birthDate ?? null, address: d.address ?? null, emergencyContact: d.emergencyContact ?? null, notes: d.notes ?? null };
     if (id) {
@@ -62,7 +62,7 @@ const saSchema = z.object({
 /** Alta/edición de la ficha del profesor dentro de un área */
 export async function saveStaffActivity(staffId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("staff.manage");
+    const u = await requirePermission("staff.manage", { action: true });
     if (!(await canAccessStaff(u, staffId))) throw new Error("No autorizado");
     const d = saSchema.parse(obj(fd));
     assertActivityInScope(u, d.activityId);
@@ -90,7 +90,7 @@ export async function saveStaffActivity(staffId: string, _: ActionState, fd: For
 
 export async function removeStaffActivity(id: string, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("staff.manage");
+    const u = await requirePermission("staff.manage", { action: true });
     const sa = await db.staffActivity.findUniqueOrThrow({ where: { id } });
     assertActivityInScope(u, sa.activityId);
     await db.staffActivity.delete({ where: { id } });

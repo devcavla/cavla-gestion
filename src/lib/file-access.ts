@@ -11,6 +11,7 @@ const ENTITIES = {
   Member: { read: "members.files", write: "members.files", path: (id) => `/admin/socios/${id}` },
   Booking: { read: "bookings.read", write: "bookings.manage", path: (id) => `/admin/reservas/${id}` },
   InventoryItem: { read: "inventory.read", write: "inventory.manage", path: (id) => `/admin/inventario/${id}` },
+  CashMovement: { read: "finance.read", write: "finance.manage", path: () => `/admin/caja` },
   // Imagen aérea de Barlovento: la ve cualquier usuario logueado (socios incluidos) para elegir parcela
   Facility: { read: "any-user", write: "facilities.manage", path: () => `/admin/reservas/configuracion` },
 } satisfies Record<string, Rule>;

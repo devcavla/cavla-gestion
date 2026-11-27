@@ -34,7 +34,7 @@ const touch = (id: string) => { revalidatePath(`/admin/inventario/${id}`); reval
 export async function saveItem(id: string | null, _: ActionState, fd: FormData) {
   let newId: string | null = null;
   const r = await run(async () => {
-    const u = await requirePermission("inventory.manage");
+    const u = await requirePermission("inventory.manage", { action: true });
     const d = itemSchema.parse(obj(fd));
     assertActivityInScope(u, d.activityId);
     const data = { ...d, code: d.code ?? null, serialNumber: d.serialNumber ?? null, minQuantity: d.minQuantity ?? null, location: d.location ?? null, unitValue: d.unitValue ?? null, notes: d.notes ?? null };
@@ -60,7 +60,7 @@ export async function saveItem(id: string | null, _: ActionState, fd: FormData) 
 /** Alta / baja / ajuste por conteo. El stock nunca queda negativo (update condicional atómico). */
 export async function moveStock(itemId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("inventory.manage");
+    const u = await requirePermission("inventory.manage", { action: true });
     const it = await itemInScope(u, itemId);
     const type = z.enum(["ALTA", "BAJA", "AJUSTE"]).parse(fd.get("type"));
     const qty = z.coerce.number().int().min(0).max(100000).parse(fd.get("quantity"));
@@ -83,7 +83,7 @@ export async function moveStock(itemId: string, _: ActionState, fd: FormData) {
 
 export async function lendItem(itemId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("inventory.manage");
+    const u = await requirePermission("inventory.manage", { action: true });
     const it = await itemInScope(u, itemId);
     if (!it.loanable) throw new UserError("Este ítem no se presta");
     const qty = z.coerce.number().int().min(1).max(1000).parse(fd.get("quantity"));
@@ -112,7 +112,7 @@ export async function lendItem(itemId: string, _: ActionState, fd: FormData) {
 
 export async function returnLoan(loanId: string, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("inventory.manage");
+    const u = await requirePermission("inventory.manage", { action: true });
     const loan = await db.inventoryLoan.findUniqueOrThrow({ where: { id: loanId } });
     const it = await itemInScope(u, loan.itemId);
     await db.$transaction(async (tx) => {

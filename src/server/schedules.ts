@@ -30,7 +30,7 @@ async function groupInScope(groupId: string, u: Awaited<ReturnType<typeof requir
 export async function saveGroup(id: string | null, _: ActionState, fd: FormData) {
   let newId: string | null = null;
   const r = await run(async () => {
-    const u = await requirePermission("schedules.manage");
+    const u = await requirePermission("schedules.manage", { action: true });
     const d = groupSchema.parse(obj(fd));
     assertActivityInScope(u, d.activityId);
     const data = { ...d, level: d.level ?? null, ageMin: d.ageMin ?? null, ageMax: d.ageMax ?? null, capacity: d.capacity ?? null, season: d.season ?? null };
@@ -53,7 +53,7 @@ const slotSchema = z.object({ dayOfWeek: z.coerce.number().int().min(0).max(6), 
 
 export async function addSlot(groupId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("schedules.manage");
+    const u = await requirePermission("schedules.manage", { action: true });
     const g = await groupInScope(groupId, u);
     const d = slotSchema.parse(obj(fd));
     if (d.endTime <= d.startTime) throw new UserError("La hora de fin debe ser posterior al inicio");
@@ -80,7 +80,7 @@ export async function addSlot(groupId: string, _: ActionState, fd: FormData) {
 
 export async function removeSlot(slotId: string, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("schedules.manage");
+    const u = await requirePermission("schedules.manage", { action: true });
     const s = await db.scheduleSlot.findUniqueOrThrow({ where: { id: slotId } });
     await groupInScope(s.groupId, u);
     await db.scheduleSlot.delete({ where: { id: slotId } });
@@ -92,7 +92,7 @@ export async function removeSlot(slotId: string, _: ActionState) {
 
 export async function enroll(groupId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("schedules.manage");
+    const u = await requirePermission("schedules.manage", { action: true });
     const g = await groupInScope(groupId, u);
     const number = z.coerce.number().int().positive().parse(fd.get("number"));
     const m = await db.member.findUnique({ where: { number } });
@@ -111,7 +111,7 @@ export async function enroll(groupId: string, _: ActionState, fd: FormData) {
 
 export async function unenroll(enrollmentId: string, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("schedules.manage");
+    const u = await requirePermission("schedules.manage", { action: true });
     const e = await db.enrollment.findUniqueOrThrow({ where: { id: enrollmentId } });
     await groupInScope(e.groupId, u);
     await db.enrollment.delete({ where: { id: enrollmentId } });

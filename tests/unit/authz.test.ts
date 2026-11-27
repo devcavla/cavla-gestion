@@ -43,9 +43,10 @@ describe("sesión y acceso al backoffice", () => {
   it("sin sesión → redirige a /login", async () => {
     await expect(saveStaff(null, undefined, fd({ firstName: "A", lastName: "B" }))).rejects.toThrow(/NEXT_REDIRECT/);
   });
-  it("un SOCIO no puede usar acciones del backoffice (va al portal)", async () => {
+  it("un SOCIO no puede usar acciones del backoffice", async () => {
     await loginAs(makeUser({ roleKey: "SOCIO", permissions: [] }));
-    await expect(saveStaff(null, undefined, fd({ firstName: "A", lastName: "B" }))).rejects.toThrow(/NEXT_REDIRECT/);
+    // Las acciones devuelven el error al formulario; sólo las páginas redirigen
+    expect((await saveStaff(null, undefined, fd({ firstName: "A", lastName: "B" })))?.error).toMatch(/permiso/);
     expect(db.staff.create).not.toHaveBeenCalled();
   });
   it("usuario desactivado → sesión inválida", async () => {

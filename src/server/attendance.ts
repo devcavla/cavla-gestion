@@ -13,7 +13,7 @@ const STATUS = z.enum(["PRESENTE", "AUSENTE", "TARDE", "JUSTIFICADO"]);
 
 export async function saveAttendance(groupId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("attendance.take");
+    const u = await requirePermission("attendance.take", { action: true });
     const g = await db.activityGroup.findUniqueOrThrow({ where: { id: groupId }, include: { activity: true, enrollments: { select: { memberId: true } } } });
     assertActivityInScope(u, g.activityId);
     if (!g.activity.tracksAttendance) throw new UserError("Esta actividad no lleva asistencia");

@@ -67,12 +67,16 @@ export async function requireUser() {
   return u;
 }
 
-/** Para páginas/acciones del backoffice. Socios sin permisos van a su portal. */
-export async function requirePermission(p: Permission) {
+/**
+ * Para páginas y acciones del backoffice. Un socio va a su portal; el resto del staff,
+ * a una pantalla que explica que le falta permiso (antes se caía con un error 500).
+ * Las server actions pasan `action: true` para que el error lo muestre el formulario.
+ */
+export async function requirePermission(p: Permission, opts: { action?: boolean } = {}) {
   const u = await requireUser();
   if (!can(u.permissions, p)) {
-    if (u.role.key === "SOCIO") redirect("/socios");
-    throw new Error("No autorizado");
+    if (opts.action) throw new Error("No autorizado");
+    redirect(u.role.key === "SOCIO" ? "/socios" : "/admin/sin-permiso");
   }
   return u;
 }

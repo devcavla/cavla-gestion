@@ -280,6 +280,28 @@ async function main() {
   await ensureFacilityImage(rampa.id, "nautico-rampa-detalle.png", "Mapa");
   await ensureFacilityImage(rampa.id, "nautico-general.png", "Vista general");
 
+  // ───── Caja: cuentas y categorías ─────
+  const ACCOUNTS = [
+    { name: "Efectivo", kind: "EFECTIVO" as const, order: 1 },
+    { name: "Banco Provincia del Neuquén", kind: "BANCO" as const, order: 2 },
+    { name: "Mercado Pago", kind: "MERCADOPAGO" as const, order: 3 },
+  ];
+  for (const a of ACCOUNTS) {
+    if (!(await db.cashAccount.findFirst({ where: { name: a.name } }))) await db.cashAccount.create({ data: a });
+  }
+  const CATEGORIES = [
+    ["reservas", "Reservas e instalaciones", "INGRESO"], ["cuotas", "Cuotas sociales", "INGRESO"],
+    ["inscripciones", "Inscripciones a actividades", "INGRESO"], ["subsidios", "Subsidios y donaciones", "INGRESO"],
+    ["otros_ingresos", "Otros ingresos", "INGRESO"],
+    ["honorarios", "Honorarios y sueldos", "EGRESO"], ["compras", "Compras y equipamiento", "EGRESO"],
+    ["mantenimiento", "Mantenimiento y obras", "EGRESO"], ["servicios", "Servicios e impuestos", "EGRESO"],
+    ["seguros", "Seguros", "EGRESO"], ["transporte", "Transporte y combustible", "EGRESO"],
+    ["otros_egresos", "Otros egresos", "EGRESO"],
+  ] as const;
+  for (const [i, [key, name, direction]] of CATEGORIES.entries()) {
+    await db.cashCategory.upsert({ where: { key }, update: {}, create: { key, name, direction, system: true, order: i } });
+  }
+
   console.log(`Seed OK. Admin: ${email}`);
 }
 

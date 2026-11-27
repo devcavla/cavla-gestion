@@ -18,7 +18,7 @@ const schema = z.object({
 
 export async function saveActivity(id: string | null, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("activities.manage");
+    const u = await requirePermission("activities.manage", { action: true });
     const d = schema.parse({ name: fd.get("name"), description: fd.get("description"), color: fd.get("color"), active: fd.get("active"), tracksAttendance: fd.get("tracksAttendance") });
     const data = { ...d, staffLevels: lines(fd.get("staffLevels")), studentLevels: lines(fd.get("studentLevels")) };
     if (id) {

@@ -246,6 +246,21 @@ Reemplaza el formulario "Solicitud de servicio de rampa":
 
 Turnos, horario (08–19), anticipación y condiciones se editan en Configuración. Las imágenes del Náutico y de Barlovento están en `prisma/assets/`, y el seed las sube al storage.
 
+### Caja (ingresos y egresos)
+
+En *Caja* se centraliza la plata del club:
+
+- **Los cobros de reservas entran solos.** Cuando se aprueba un pago se crea el movimiento, atado a ese pago: si el webhook de Mercado Pago llega dos veces, el ingreso se registra una sola.
+- **Movimientos manuales** para todo lo demás: cuotas sociales, honorarios, compras, mantenimiento, seguros, con comprobante adjunto.
+- **Cuentas** (efectivo, banco, Mercado Pago): el medio de pago define en qué cuenta entra la plata, y cada una muestra su saldo.
+- **Nada se borra.** Un movimiento mal cargado se **anula** con motivo y queda visible tachado.
+- **Reportes:** ingresos contra egresos por categoría, por área ("¿cuánto deja y cuánto cuesta Barlovento?") y mes a mes, para ver la estacionalidad.
+- **Alcance por área:** un encargado limitado a un área sólo ve y carga movimientos de esa área. Las cuentas y categorías son del club y sólo las toca quien ve todo.
+
+Rol **Tesorería** (`finance.read` / `finance.manage`). Secretaría ve la caja pero no la edita.
+
+Es **caja de gestión, no contabilidad**: no lleva asientos ni partida doble. Da los números para que la comisión sepa cuánto entra y sale, y por dónde.
+
 ### Pendientes
 
 Hay un único cálculo de tareas pendientes (`src/lib/pending.ts`), filtrado por el rol y el área de cada usuario. Se muestra en tres lugares:
@@ -351,7 +366,7 @@ En AWS (App Runner, ECS o ALB), configurá el health check del contenedor contra
 pnpm test
 ```
 
-- **Unitarios** (`pnpm test`, 139 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
+- **Unitarios** (`pnpm test`, 146 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
 - **Integración** (`pnpm test:int`, requiere `pnpm infra:up`). Corren contra Postgres real: concurrencia y sobreventa, DNI duplicado, precio de socio, superposición de parcelas, turnos de rampa y de la cancha de vóley.
 
 Archivos de tests:

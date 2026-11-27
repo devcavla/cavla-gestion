@@ -25,7 +25,7 @@ const schema = z.object({
 export async function saveMember(id: string | null, _: ActionState, fd: FormData) {
   let newId: string | null = null;
   const r = await run(async () => {
-    const u = await requirePermission("members.manage");
+    const u = await requirePermission("members.manage", { action: true });
     const { holderNumber, ...d } = schema.parse(obj(fd));
     let holderId: string | null = null;
     if (holderNumber) {

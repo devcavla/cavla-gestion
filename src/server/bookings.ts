@@ -144,7 +144,7 @@ const touch = (b: Pick<Booking, "id">) => {
 export async function staffCreateLodging(slug: string, _: ActionState, fd: FormData) {
   let dest: string | null = null;
   const r = await run(async () => {
-    const u = await requirePermission("bookings.manage");
+    const u = await requirePermission("bookings.manage", { action: true });
     const f = await db.facility.findUniqueOrThrow({ where: { slug } });
     assertActivityInScope(u, f.activityId);
     const input = { ...parseLodgingForm(fd), facilitySlug: slug };
@@ -197,14 +197,14 @@ export async function assignParcel(_: ActionState, fd: FormData) {
 
 export async function approvePayment(paymentId: string, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("payments.manage");
+    const u = await requirePermission("payments.manage", { action: true });
     const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
     const b = await staffBooking(u, p.bookingId);
     await db.$transaction(async (tx) => {
       // Idempotente: sólo pasa de PENDING a APPROVED una vez
       const upd = await tx.payment.updateMany({ where: { id: p.id, status: "PENDING" }, data: { status: "APPROVED" } });
       if (upd.count === 0) throw new UserError("El pago ya fue procesado");
-      await applyApprovedPayment(tx, p.id);
+      await applyApprovedPayment(tx, p.id, u.id);
     });
     await audit(u.id, "payment.approve", "Booking", b.id, { paymentId: p.id, amount: Number(p.amount) });
     touch(b);
@@ -214,7 +214,7 @@ export async function approvePayment(paymentId: string, _: ActionState) {
 
 export async function rejectPayment(paymentId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("payments.manage");
+    const u = await requirePermission("payments.manage", { action: true });
     const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
     const b = await staffBooking(u, p.bookingId);
     const reason = optStr.parse(fd.get("reason")) ?? "Comprobante no válido";
@@ -228,14 +228,14 @@ export async function rejectPayment(paymentId: string, _: ActionState, fd: FormD
 
 export async function registerPayment(bookingId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("payments.manage");
+    const u = await requirePermission("payments.manage", { action: true });
     const b = await staffBooking(u, bookingId);
     if (!["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"].includes(b.status)) throw new UserError("La reserva no admite pagos");
     const amount = z.coerce.number().positive("Monto inválido").max(10_000_000).parse(fd.get("amount"));
     const method = z.enum(["EFECTIVO", "TRANSFERENCIA", "TARJETA", "OTRO"]).parse(fd.get("method"));
     await db.$transaction(async (tx) => {
       const p = await tx.payment.create({ data: { bookingId: b.id, provider: "manual", method, status: "APPROVED", amount } });
-      await applyApprovedPayment(tx, p.id);
+      await applyApprovedPayment(tx, p.id, u.id);
     });
     await audit(u.id, "payment.register", "Booking", b.id, { amount, method });
     touch(b);
@@ -245,7 +245,7 @@ export async function registerPayment(bookingId: string, _: ActionState, fd: For
 
 export async function setTrekking(bookingId: string, ok: boolean, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("bookings.manage");
+    const u = await requirePermission("bookings.manage", { action: true });
     const b = await staffBooking(u, bookingId);
     await db.booking.update({ where: { id: b.id }, data: { trekkingOk: ok } });
     await audit(u.id, ok ? "booking.trekking_ok" : "booking.trekking_undo", "Booking", b.id);
@@ -256,7 +256,7 @@ export async function setTrekking(bookingId: string, ok: boolean, _: ActionState
 
 export async function verifyGuest(guestId: string, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("bookings.manage");
+    const u = await requirePermission("bookings.manage", { action: true });
     const g = await db.guest.findUniqueOrThrow({ where: { id: guestId } });
     const b = await staffBooking(u, g.bookingId);
     await db.guest.update({ where: { id: g.id }, data: { verified: true } });
@@ -270,7 +270,7 @@ export async function verifyGuest(guestId: string, _: ActionState) {
 
 export async function releaseCode(bookingId: string, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("bookings.manage");
+    const u = await requirePermission("bookings.manage", { action: true });
     const b = await staffBooking(u, bookingId);
     if (b.status !== "CONFIRMED") throw new UserError("La reserva debe estar confirmada (pagada)");
     if (!b.trekkingOk) throw new UserError("Falta validar el registro de trekking del PNNH");
@@ -292,7 +292,7 @@ const TRANSITIONS: Partial<Record<BookingStatus, BookingStatus[]>> = {
 
 export async function changeStatus(bookingId: string, to: BookingStatus, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("bookings.manage");
+    const u = await requirePermission("bookings.manage", { action: true });
     const b = await staffBooking(u, bookingId);
     if (!TRANSITIONS[b.status]?.includes(to)) throw new UserError(`No se puede pasar de ${b.status} a ${to}`);
     if (to === "CONFIRMED" && Number(b.paid) < Number(b.total) && !hasPerm(u, "payments.manage")) throw new Error("No autorizado");
@@ -314,7 +314,7 @@ export async function changeStatus(bookingId: string, to: BookingStatus, _: Acti
 
 export async function saveBookingNotes(bookingId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("bookings.manage");
+    const u = await requirePermission("bookings.manage", { action: true });
     const b = await staffBooking(u, bookingId);
     await db.booking.update({ where: { id: b.id }, data: { notes: optStr.parse(fd.get("notes")) ?? null } });
     touch(b);
@@ -330,7 +330,7 @@ async function staffFacility(u: CurrentUser, facilityId: string) {
 
 export async function setAccessCode(facilityId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("bookings.manage");
+    const u = await requirePermission("bookings.manage", { action: true });
     const f = await staffFacility(u, facilityId);
     const code = z.string().trim().min(3).max(20).parse(fd.get("accessCode"));
     await db.facility.update({ where: { id: f.id }, data: { accessCode: code } });
@@ -342,7 +342,7 @@ export async function setAccessCode(facilityId: string, _: ActionState, fd: Form
 
 export async function saveFacilityConfig(facilityId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("facilities.manage");
+    const u = await requirePermission("facilities.manage", { action: true });
     const f = await staffFacility(u, facilityId);
     const d = z.object({
       capacity: z.coerce.number().int().min(1).max(5000),
@@ -377,7 +377,7 @@ export async function saveFacilityConfig(facilityId: string, _: ActionState, fd:
 
 export async function saveRate(facilityId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("facilities.manage");
+    const u = await requirePermission("facilities.manage", { action: true });
     const f = await staffFacility(u, facilityId);
     const d = z.object({
       concept: z.enum(["NIGHT_PER_PERSON", "ENTRY_PER_PERSON", "UNIT_PER_DAY", "GRILL_PER_DAY", "COURT_PER_HOUR", "MANEUVER"]),
@@ -400,7 +400,7 @@ export async function saveRate(facilityId: string, _: ActionState, fd: FormData)
 
 export async function addBlackout(facilityId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("facilities.manage");
+    const u = await requirePermission("facilities.manage", { action: true });
     const f = await staffFacility(u, facilityId);
     const from = parseDay(String(fd.get("from")));
     const to = parseDay(String(fd.get("to")));
@@ -414,7 +414,7 @@ export async function addBlackout(facilityId: string, _: ActionState, fd: FormDa
 
 export async function removeBlackout(id: string, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("facilities.manage");
+    const u = await requirePermission("facilities.manage", { action: true });
     const bl = await db.blackout.findUniqueOrThrow({ where: { id } });
     await staffFacility(u, bl.facilityId);
     await db.blackout.delete({ where: { id } });
@@ -425,7 +425,7 @@ export async function removeBlackout(id: string, _: ActionState) {
 
 export async function saveUnit(unitId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("facilities.manage");
+    const u = await requirePermission("facilities.manage", { action: true });
     const unit = await db.unit.findUniqueOrThrow({ where: { id: unitId } });
     await staffFacility(u, unit.facilityId);
     const d = z.object({ label: optStr, hasGrill: checkbox, membersOnly: checkbox, active: checkbox, maxPeople: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().int().min(1).max(100).optional()) }).parse(Object.fromEntries(fd.entries()));
@@ -436,7 +436,7 @@ export async function saveUnit(unitId: string, _: ActionState, fd: FormData) {
 
 /** Posición de la parcela sobre la imagen aérea (porcentaje) — desde el editor del mapa */
 export async function placeUnit(unitId: string, x: number, y: number) {
-  const u = await requirePermission("facilities.manage");
+  const u = await requirePermission("facilities.manage", { action: true });
   const unit = await db.unit.findUniqueOrThrow({ where: { id: unitId } });
   await staffFacility(u, unit.facilityId);
   const p = z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).parse({ x, y });
@@ -447,7 +447,7 @@ export async function placeUnit(unitId: string, x: number, y: number) {
 
 export async function uploadFacilityMap(facilityId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("facilities.manage");
+    const u = await requirePermission("facilities.manage", { action: true });
     const f = await staffFacility(u, facilityId);
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) throw new UserError("Elegí una imagen");
@@ -465,7 +465,7 @@ export async function uploadFacilityMap(facilityId: string, _: ActionState, fd: 
 }
 
 export async function runExpireHolds() {
-  await requirePermission("bookings.manage");
+  await requirePermission("bookings.manage", { action: true });
   return expireHolds();
 }
 
@@ -473,7 +473,7 @@ export async function runExpireHolds() {
 const POINT_KINDS = ["BANO", "CARTEL", "ACCESO", "ESTACIONAMIENTO", "AGUA", "BASURA", "PRIMEROS_AUXILIOS", "OTRO"] as const;
 
 export async function addMapPoint(facilityId: string, kind: (typeof POINT_KINDS)[number], label: string, x: number, y: number) {
-  const u = await requirePermission("facilities.manage");
+  const u = await requirePermission("facilities.manage", { action: true });
   const f = await staffFacility(u, facilityId);
   const d = z.object({ kind: z.enum(POINT_KINDS), label: z.string().trim().min(1).max(80), x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).parse({ kind, label, x, y });
   await db.mapPoint.create({ data: { facilityId: f.id, kind: d.kind, label: d.label, mapX: d.x, mapY: d.y } });
@@ -483,7 +483,7 @@ export async function addMapPoint(facilityId: string, kind: (typeof POINT_KINDS)
 
 export async function removeMapPoint(id: string, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("facilities.manage");
+    const u = await requirePermission("facilities.manage", { action: true });
     const p = await db.mapPoint.findUniqueOrThrow({ where: { id } });
     await staffFacility(u, p.facilityId);
     await db.mapPoint.delete({ where: { id } });
@@ -494,7 +494,7 @@ export async function removeMapPoint(id: string, _: ActionState) {
 
 export async function saveFacilityLocation(facilityId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("facilities.manage");
+    const u = await requirePermission("facilities.manage", { action: true });
     const f = await staffFacility(u, facilityId);
     const d = z.object({
       lat: z.coerce.number().min(-90).max(90),
@@ -561,7 +561,7 @@ export async function requestRamp(_: ActionState, fd: FormData) {
 /** El club confirma (o reasigna) el turno → queda pendiente de pago */
 export async function confirmRampSlot(bookingId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("bookings.manage");
+    const u = await requirePermission("bookings.manage", { action: true });
     const b = await staffBooking(u, bookingId);
     if (b.facility.kind !== "RAMP") throw new UserError("No es una reserva de rampa");
     if (!["REQUESTED", "PENDING_PAYMENT", "CONFIRMED"].includes(b.status)) throw new UserError("La reserva no admite cambios de turno");
@@ -593,7 +593,7 @@ export async function confirmRampSlot(bookingId: string, _: ActionState, fd: For
 /** Excedente: cada turno adicional (de slotMinutes) se cobra igual que una maniobra */
 export async function addRampExtra(bookingId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("payments.manage");
+    const u = await requirePermission("payments.manage", { action: true });
     const b = await staffBooking(u, bookingId);
     if (b.facility.kind !== "RAMP") throw new UserError("No es una reserva de rampa");
     if (!["CONFIRMED", "CHECKED_IN", "COMPLETED"].includes(b.status)) throw new UserError("Sólo sobre maniobras confirmadas");
@@ -613,7 +613,7 @@ export async function addRampExtra(bookingId: string, _: ActionState, fd: FormDa
 
 export async function setInsurance(bookingId: string, ok: boolean, _: ActionState) {
   return run(async () => {
-    const u = await requirePermission("bookings.manage");
+    const u = await requirePermission("bookings.manage", { action: true });
     const b = await staffBooking(u, bookingId);
     await db.booking.update({ where: { id: b.id }, data: { insuranceOk: ok } });
     await audit(u.id, ok ? "booking.insurance_ok" : "booking.insurance_undo", "Booking", b.id);
@@ -624,7 +624,7 @@ export async function setInsurance(bookingId: string, ok: boolean, _: ActionStat
 
 export async function saveRampConfig(facilityId: string, _: ActionState, fd: FormData) {
   return run(async () => {
-    const u = await requirePermission("facilities.manage");
+    const u = await requirePermission("facilities.manage", { action: true });
     const f = await staffFacility(u, facilityId);
     const d = z.object({
       openTime: time, closeTime: time,

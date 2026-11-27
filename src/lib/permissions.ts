@@ -17,6 +17,8 @@ export const PERMISSIONS = {
   "bookings.read": "Ver reservas",
   "bookings.manage": "Crear/modificar reservas y check-in",
   "payments.manage": "Registrar pagos y reintegros",
+  "finance.read": "Ver la caja y los reportes económicos",
+  "finance.manage": "Cargar y anular movimientos de caja",
   "files.upload": "Subir archivos",
 } as const;
 
@@ -54,10 +56,16 @@ export const DEFAULT_ROLES: { key: string; name: string; description: string; pe
     permissions: ["schedules.read", "attendance.take", "inventory.read"],
   },
   {
+    key: "TESORERIA",
+    name: "Tesorería",
+    description: "Caja: ingresos, egresos, cuentas y reportes económicos",
+    permissions: ["finance.read", "finance.manage", "bookings.read", "payments.manage", "members.read", "inventory.read", "files.upload"],
+  },
+  {
     key: "ADMINISTRATIVO",
     name: "Administración / Secretaría",
     description: "Socios, reservas y pagos",
-    permissions: ["members.read", "members.manage", "members.files", "bookings.read", "bookings.manage", "payments.manage", "schedules.read", "staff.read", "inventory.read", "files.upload"],
+    permissions: ["members.read", "members.manage", "members.files", "bookings.read", "bookings.manage", "payments.manage", "schedules.read", "staff.read", "inventory.read", "finance.read", "files.upload"],
   },
   {
     key: "RESERVAS",

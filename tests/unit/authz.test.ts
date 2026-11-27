@@ -448,3 +448,25 @@ describe("Asistencia", () => {
     expect((await att.saveAttendance("g1", undefined, fd({ date: "2026-11-20" })))?.error).toMatch(/no lleva/);
   });
 });
+
+describe("Rampa", () => {
+  it("un coordinador de ski no confirma turnos de la rampa (Náutica)", async () => {
+    await loginAs(makeUser({ roleKey: "COORDINADOR", permissions: ["bookings.manage"], scopes: ["esqui"] }));
+    db.booking.findUniqueOrThrow.mockResolvedValue({ id: "r1", status: "REQUESTED", facility: { kind: "RAMP", activityId: "nautica", settings: null } });
+    expect((await bk.confirmRampSlot("r1", undefined, fd({ startTime: "10:00" })))?.error).toMatch(/permiso/);
+  });
+  it("no se confirma un turno fuera de la grilla", async () => {
+    await loginAs(makeUser());
+    db.booking.findUniqueOrThrow.mockResolvedValue({ id: "r1", status: "REQUESTED", checkIn: new Date("2030-01-10T00:00:00Z"), facility: { kind: "RAMP", activityId: "nautica", settings: null } });
+    expect((await bk.confirmRampSlot("r1", undefined, fd({ startTime: "10:10" })))?.error).toMatch(/fuera del horario/);
+  });
+  it("el titular no puede pagar antes de que el club confirme el turno", async () => {
+    db.booking.findUnique.mockResolvedValue({ id: "r1", code: "RAM-X", accessTokenHash: null, memberId: "m1", status: "REQUESTED", facility: {} });
+    await loginAs(makeUser({ roleKey: "SOCIO", permissions: [], memberId: "m1" }));
+    expect((await bk.customerUpload("RAM-X", null, "pago", undefined, fd({ file: new File(["%PDF-1.4"], "c.pdf") })))?.error).toMatch(/confirme el horario/);
+  });
+  it("excedente sólo sobre maniobras confirmadas y con permiso de pagos", async () => {
+    await loginAs(makeUser({ roleKey: "RESERVAS", permissions: ["bookings.manage"] }));
+    expect((await bk.addRampExtra("r1", undefined, fd({ blocks: "1" })))?.error).toMatch(/permiso/);
+  });
+});

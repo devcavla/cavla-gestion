@@ -3,12 +3,12 @@ import { requirePermission, hasPerm } from "@/lib/session";
 import { facilityScopeWhere } from "@/lib/scope";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
-import { saveFacilityConfig, saveRate, addBlackout, removeBlackout, setAccessCode } from "@/server/bookings";
-import { readSettings } from "@/lib/booking/rules";
+import { saveFacilityConfig, saveRate, addBlackout, removeBlackout, setAccessCode, saveRampConfig } from "@/server/bookings";
+import { readSettings, readRampSettings } from "@/lib/booking/rules";
 import { displayDay, money, addDays } from "@/lib/dates";
 import { ReservasTabs } from "../tabs";
 
-const CONCEPT: Record<string, string> = { NIGHT_PER_PERSON: "Noche por persona", ENTRY_PER_PERSON: "Ingreso por persona", UNIT_PER_DAY: "Parcela por día", GRILL_PER_DAY: "Parrilla por día" };
+const CONCEPT: Record<string, string> = { NIGHT_PER_PERSON: "Noche por persona", ENTRY_PER_PERSON: "Ingreso por persona", UNIT_PER_DAY: "Parcela por día", GRILL_PER_DAY: "Parrilla por día", MANEUVER: "Maniobra de rampa (turno)" };
 
 export default async function Config() {
   const u = await requirePermission("bookings.manage");
@@ -34,6 +34,19 @@ export default async function Config() {
             )}
             {canConfig && (
               <>
+                {f.kind === "RAMP" ? (() => { const r = readRampSettings(f.settings); return (
+                <ActionForm action={saveRampConfig.bind(null, f.id)} className="card grid sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                  <Field label="Abre"><input className="input" type="time" name="openTime" defaultValue={r.openTime} /></Field>
+                  <Field label="Cierra"><input className="input" type="time" name="closeTime" defaultValue={r.closeTime} /></Field>
+                  <Field label="Duración del turno (min)"><input className="input" type="number" name="slotMinutes" defaultValue={r.slotMinutes} /></Field>
+                  <Field label="Anticipación mínima (h)"><input className="input" type="number" name="minLeadHours" defaultValue={r.minLeadHours} /></Field>
+                  <Field label="Plazo para confirmar (h)"><input className="input" type="number" name="confirmHours" defaultValue={r.confirmHours} /></Field>
+                  <Field label="Información" className="sm:col-span-3 lg:col-span-5"><textarea className="input" name="infoText" rows={3} defaultValue={f.infoText ?? ""} /></Field>
+                  <Field label={`Condiciones / Reglamento v${f.rulesVersion} (una por línea)`} className="sm:col-span-3 lg:col-span-5"><textarea className="input" name="rulesText" rows={10} defaultValue={f.rulesText ?? ""} /></Field>
+                  <Field label="Datos de pago" className="sm:col-span-3 lg:col-span-5"><textarea className="input" name="paymentInfo" rows={2} defaultValue={f.paymentInfo ?? ""} /></Field>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="publicBooking" defaultChecked={f.publicBooking} /> Solicitudes públicas (no socios)</label>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={f.active} /> Activa</label>
+                </ActionForm>); })() : (
                 <ActionForm action={saveFacilityConfig.bind(null, f.id)} className="card grid sm:grid-cols-3 lg:grid-cols-6 gap-3">
                   <Field label="Capacidad"><input className="input" type="number" name="capacity" defaultValue={f.capacity} /></Field>
                   <Field label="Máx. noches"><input className="input" type="number" name="maxNights" defaultValue={f.maxNights ?? ""} /></Field>
@@ -48,6 +61,7 @@ export default async function Config() {
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="publicBooking" defaultChecked={f.publicBooking} /> Reservas públicas (no socios)</label>
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={f.active} /> Activa</label>
                 </ActionForm>
+                )}
 
                 <div className="grid lg:grid-cols-2 gap-4">
                   <div className="card space-y-3">

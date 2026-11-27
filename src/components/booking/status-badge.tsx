@@ -1,4 +1,5 @@
 const MAP: Record<string, [string, string]> = {
+  REQUESTED: ["Solicitada · a confirmar", "badge-accent"],
   PENDING_PAYMENT: ["Pendiente de pago", "badge-accent"],
   CONFIRMED: ["Confirmada", "badge-ok"],
   CHECKED_IN: ["En curso", "badge-ok"],

@@ -37,6 +37,15 @@ export default async function Ayuda() {
           <li>Los socios pueden pedir parcela desde su portal: ven sólo libre/ocupada (no los nombres de otros socios).</li>
         </ul>
 
+        <h2 className="h2 mt-2">Rampa del Náutico (botado / varado)</h2>
+        <ol className="list-decimal pl-5 space-y-1">
+          <li><b>Solicitud</b> (web <code>/reservas/rampa</code>, portal del socio o carga del club): fecha, operación, embarcación (nombre, matrícula/REY, eslora, manga), vehículo, personas y aceptación de las condiciones. Puede proponer un turno libre de 30 min, que queda retenido.</li>
+          <li><b>El club confirma</b> (hasta 72 h) en <i>Rampa náutica</i>: confirma el turno propuesto o asigna otro. Pasa a <i>pendiente de pago</i>.</li>
+          <li><b>Pago</b>: 4 cuotas sociales por maniobra. Con el pago aprobado el turno queda <b>confirmado</b>. Validá también la <b>póliza de seguro RC</b> (no repetición a favor del CAVLA).</li>
+          <li><b>Maniobra</b>: check-in → finalizar. Si excede los 30 min, <b>Cargar excedente</b> (4 cuotas por cada 30 min extra) y registrar el cobro.</li>
+          <li>El estacionamiento es exclusivo de socios y los trailers se retiran después de la maniobra.</li>
+        </ol>
+
         <h2 className="h2 mt-2">Cancelaciones y reintegros</h2>
         <ul className="list-disc pl-5 space-y-1">
           <li>El titular puede cancelar hasta el horario de corte. Si ya había pagado, la reserva queda marcada <b>a revisar (reintegro)</b> en la Bandeja.</li>

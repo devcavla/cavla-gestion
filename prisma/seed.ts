@@ -1,6 +1,10 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { DEFAULT_ROLES } from "../src/lib/permissions";
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { readFileSync, existsSync } from "fs";
+import { randomUUID } from "crypto";
+import path from "path";
 
 const db = new PrismaClient();
 
@@ -62,6 +66,29 @@ async function reorganizeAreas() {
       await tx.activity.delete({ where: { id: src.id } });
     });
     console.log(`Área "${src.name}" fusionada en Sede Centro`);
+  }
+}
+
+/** Sube una imagen de prisma/assets al bucket y la asocia a la instalación (si no estaba). Si S3 no responde, avisa y sigue. */
+async function ensureFacilityImage(facilityId: string, asset: string, category: "Mapa" | "Vista general") {
+  const exists = await db.fileObject.findFirst({ where: { entity: "Facility", entityId: facilityId, category } });
+  if (exists) return exists.id;
+  const file = path.join(__dirname, "assets", asset);
+  if (!existsSync(file)) return null;
+  try {
+    const s3 = new S3Client({
+      region: process.env.S3_REGION ?? "us-east-1", endpoint: process.env.S3_ENDPOINT || undefined, forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
+      credentials: process.env.S3_ACCESS_KEY_ID ? { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "" } : undefined,
+    });
+    const body = readFileSync(file);
+    const key = `facility/${facilityId}/${randomUUID()}-${asset}`;
+    await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET ?? "cavla-files", Key: key, Body: body, ContentType: "image/png" }));
+    const fo = await db.fileObject.create({ data: { key, filename: asset, contentType: "image/png", size: body.length, entity: "Facility", entityId: facilityId, category } });
+    if (category === "Mapa") await db.facility.update({ where: { id: facilityId }, data: { mapFileId: fo.id } });
+    return fo.id;
+  } catch (e) {
+    console.warn(`⚠ No se pudo subir ${asset} al storage (${(e as Error).message}). Subila desde el backoffice.`);
+    return null;
   }
 }
 
@@ -192,6 +219,51 @@ async function main() {
       ],
     });
   }
+
+  await ensureFacilityImage(barlovento.id, "barlovento-aerea.png", "Mapa");
+
+  // ───── Rampa de la Sede Náutica (condiciones del formulario "Solicitud de servicio de rampa") ─────
+  const nautica = await db.activity.findUniqueOrThrow({ where: { slug: "nautica" } });
+  const rampa = await db.facility.upsert({
+    where: { slug: "rampa" },
+    update: {},
+    create: {
+      slug: "rampa", name: "Rampa · Sede Náutica", kind: "RAMP", capacity: 1, activityId: nautica.id, publicBooking: true,
+      description: "Servicio de rampa y varadero de la Sede Náutica del CAVLA: botado (bajar) y varado (sacar) de embarcaciones.",
+      settings: { openTime: "08:00", closeTime: "19:00", slotMinutes: 30, minLeadHours: 24, confirmHours: 72 },
+      paymentInfo: "Transferencia a la cuenta del Club Andino Villa La Angostura. Alias: CLUBANDINOVLA. Subí el comprobante en tu solicitud.",
+      rulesText: [
+        "La reserva del turno queda confirmada al abonar el importe del servicio.",
+        "El uso de la rampa tiene un valor de 4 cuotas sociales de adulto por maniobra.",
+        "Por razones de fuerza mayor el CAVLA puede reprogramar la fecha y hora del servicio.",
+        "La maniobra tiene un límite de 30 minutos; si se excede, se abonan 4 cuotas por cada 30 minutos adicionales.",
+        "El usuario debe contar con lingas si la maniobra lo requiere según el nivel del lago.",
+        "Recibida la solicitud, el CAVLA confirma fecha y hora dentro de las 72 hs.",
+        "El estacionamiento es de uso exclusivo de socios del CAVLA.",
+        "Los trailers no permanecen en el Club: deben retirarse después de la maniobra.",
+        "Seguro obligatorio: póliza de responsabilidad civil por daños a terceros vigente, con cláusula de no repetición a favor del CAVLA (CUIT 30-67297494-8). El Club no se responsabiliza por daños, robos, incendios, hundimientos, temporales o hechos de terceros; el usuario responde por los daños que cause.",
+        "El usuario debe cumplir las normas de PNA, Parques Nacionales y del Club (velocidades y zonas de maniobra); no verter combustibles, aceites, aguas grises/negras ni residuos; cumplir la limpieza y desinfección de cascos contra especies exóticas (didymo, mejillón dorado); y hacer mantenimiento sólo en sectores autorizados. El costo de mitigar derrames imputables se carga a su cuenta.",
+        "Condición fiscal: el CAVLA es entidad exenta; la facturación se ajusta a esa condición.",
+      ].join("\n"),
+    },
+  });
+  await db.unit.upsert({
+    where: { facilityId_number: { facilityId: rampa.id, number: 1 } },
+    update: {},
+    create: { facilityId: rampa.id, number: 1, label: "Rampa", hasGrill: false, mapX: 39.5, mapY: 33.8 },
+  });
+  if ((await db.rate.count({ where: { facilityId: rampa.id } })) === 0) {
+    const validFrom = new Date("2026-01-01T00:00:00Z");
+    // ⚠️ EJEMPLO: 4 cuotas sociales de adulto. Actualizar con el valor real de la cuota en Configuración.
+    await db.rate.createMany({
+      data: [
+        { facilityId: rampa.id, concept: "MANEUVER", category: "SOCIO", amount: 40000, validFrom, label: "4 cuotas sociales de adulto (ejemplo)" },
+        { facilityId: rampa.id, concept: "MANEUVER", category: "NO_SOCIO", amount: 40000, validFrom, label: "4 cuotas sociales de adulto (ejemplo)" },
+      ],
+    });
+  }
+  await ensureFacilityImage(rampa.id, "nautico-rampa-detalle.png", "Mapa");
+  await ensureFacilityImage(rampa.id, "nautico-general.png", "Vista general");
 
   console.log(`Seed OK. Admin: ${email}`);
 }

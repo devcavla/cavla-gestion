@@ -27,17 +27,19 @@ export default async function ReservasInbox({ searchParams }: { searchParams: Pr
     ...(sp.q ? { OR: [{ code: { contains: sp.q.toUpperCase() } }, { contactName: { contains: sp.q, mode: "insensitive" } }, { guests: { some: { dni: { contains: sp.q } } } }] } : {}),
   };
   const soon = addDays(today, 3);
-  const [rows, receipts, review, codes, trekking] = await Promise.all([
+  const [rows, receipts, review, codes, trekking, rampReq] = await Promise.all([
     db.booking.findMany({ where, include: { facility: true, unit: true, _count: { select: { guests: true } } }, orderBy: [{ checkIn: "asc" }, { unit: { number: "asc" } }], take: 200 }),
     db.payment.findMany({ where: { status: "PENDING", receiptFileId: { not: null }, booking: base }, include: { booking: true } }),
     db.booking.findMany({ where: { ...base, needsReview: true, status: { in: ["PENDING_PAYMENT", "CONFIRMED", "CANCELLED"] } } }),
     db.booking.findMany({ where: { ...base, status: "CONFIRMED", trekkingOk: true, codeReleasedAt: null, checkIn: { gte: today, lte: soon }, facility: { kind: "LODGING" } } }),
     db.booking.findMany({ where: { ...base, status: "CONFIRMED", trekkingOk: false, checkIn: { gte: today, lte: soon }, facility: { kind: "LODGING" } } }),
+    db.booking.findMany({ where: { ...base, status: "REQUESTED" }, orderBy: { createdAt: "asc" } }),
   ]);
   const lodgings = facilities.filter((f) => f.kind === "LODGING" && (!current || f.id === current.id));
   const occs = await Promise.all(lodgings.map(async (l) => ({ l, occ: await occupancy(l.id, today, addDays(today, 21)) })));
 
   const todo = [
+    { title: "Rampa: solicitudes a confirmar", items: rampReq.map((b) => ({ id: b.id, text: `${b.code} · ${displayDay(b.checkIn)}${b.startTime ? ` ${b.startTime}` : ""} · ${b.contactName}` })), cls: "border-accent" },
     { title: "Comprobantes a validar", items: receipts.map((p) => ({ id: p.bookingId, text: `${p.booking.code} · ${p.booking.contactName} · ${money(p.amount)}` })), cls: "border-accent" },
     { title: "Socios a verificar / reintegros", items: review.map((b) => ({ id: b.id, text: `${b.code} · ${b.contactName}${b.status === "CANCELLED" ? " · reintegro" : ""}` })), cls: "border-accent" },
     { title: "Trekking PNNH pendiente (próx. 3 días)", items: trekking.map((b) => ({ id: b.id, text: `${b.code} · ${displayDay(b.checkIn)} · ${b.contactName}` })), cls: "border-danger" },
@@ -49,7 +51,7 @@ export default async function ReservasInbox({ searchParams }: { searchParams: Pr
       <h1 className="h1">Reservas</h1>
       <ReservasTabs u={u} active="/admin/reservas" />
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {todo.map((t) => (
           <div key={t.title} className={`card p-4 border-l-4 ${t.items.length ? t.cls : "border-l-border"}`}>
             <div className="text-sm font-medium">{t.title} <span className="badge ml-1">{t.items.length}</span></div>

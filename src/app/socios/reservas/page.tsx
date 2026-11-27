@@ -14,6 +14,7 @@ export default async function MyBookings() {
         <Link href="/socios/reservas/nueva?r=dormilon" className="btn">Reservar Dormilón</Link>
         <Link href="/socios/reservas/nueva?r=yeti" className="btn">Reservar Yeti</Link>
         <Link href="/socios/barlovento" className="btn btn-accent">Parcela en Barlovento</Link>
+        <Link href="/socios/rampa" className="btn btn-ghost">Turno de rampa</Link>
       </div>
       <div className="card p-0 overflow-x-auto">
         <table className="table">

@@ -1,7 +1,7 @@
 // Integración contra Postgres real (requiere `pnpm infra:up` + migraciones). Correr: pnpm test:int
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { db } from "@/lib/db";
-import { createBooking, createParcelBooking, occupancy } from "@/lib/booking/engine";
+import { createBooking, createParcelBooking, createRampRequest, occupancy } from "@/lib/booking/engine";
 import { addDays } from "@/lib/dates";
 
 const TEST_DAY = new Date("2031-03-12T00:00:00Z"); // fecha lejana: no interfiere con datos reales
@@ -47,5 +47,14 @@ describe("motor de reservas (DB real)", () => {
     const r = await Promise.allSettled([createParcelBooking({ ...p, startTime: "10:00", endTime: "15:00" }, ctx), createParcelBooking({ ...p, startTime: "14:00", endTime: "18:00" }, ctx)]);
     expect(r.filter((x) => x.status === "fulfilled").length).toBe(1);
     await expect(createParcelBooking({ ...p, startTime: "19:00", endTime: "22:00" }, ctx)).resolves.toBeTruthy(); // turno que no se superpone: sí
+  });
+
+  it("Rampa: dos solicitudes concurrentes para el mismo turno → sólo una lo retiene", async () => {
+    const req = (dniX: string) => createRampRequest({
+      day: TEST_DAY, startTime: "10:00", contactName: "Test", contactPhone: "1", contactDni: dniX, acceptRules: true,
+      details: { operation: "BOTADO", boatName: "Test", registration: "R1", length: "6", beam: "2", vehicle: "AUTO", people: 2 },
+    }, ctx);
+    const r = await Promise.allSettled([req("91111111"), req("92222222")]);
+    expect(r.filter((x) => x.status === "fulfilled").length).toBe(1);
   });
 });

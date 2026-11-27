@@ -113,3 +113,31 @@ export function timesOverlap(a: { startTime: string | null; endTime: string | nu
   const s2 = b.startTime ?? "00:00", e2 = b.endTime ?? "23:59";
   return s1 < e2 && s2 < e1;
 }
+
+// ───────── Rampa ─────────
+export type RampSettings = { openTime: string; closeTime: string; slotMinutes: number; minLeadHours: number; confirmHours: number };
+export const DEFAULT_RAMP: RampSettings = { openTime: "08:00", closeTime: "19:00", slotMinutes: 30, minLeadHours: 24, confirmHours: 72 };
+
+export function readRampSettings(raw: unknown): RampSettings {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Partial<RampSettings>;
+  return { ...DEFAULT_RAMP, ...o };
+}
+
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/** Turnos del día: [{start, end}] cada slotMinutes entre apertura y cierre */
+export function rampSlots(s: RampSettings) {
+  const out: { start: string; end: string }[] = [];
+  for (let m = toMin(s.openTime); m + s.slotMinutes <= toMin(s.closeTime); m += s.slotMinutes) out.push({ start: toTime(m), end: toTime(m + s.slotMinutes) });
+  return out;
+}
+
+export function addMinutes(t: string, minutes: number) {
+  return toTime(toMin(t) + minutes);
+}
+
+/** ¿El turno está dentro del horario y alineado a la grilla? */
+export function isValidSlot(start: string, s: RampSettings) {
+  return rampSlots(s).some((x) => x.start === start);
+}

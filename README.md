@@ -234,6 +234,21 @@ Reglas cargadas, todas editables en *Reservas → Configuración*:
 - Los socios eligen parcela desde su portal y ven sólo libre/ocupada, sin los nombres de otros socios.
 - La imagen se sube en *Reservas → Mapa de parcelas*, junto con los puntos de interés.
 
+### Rampa de la Sede Náutica
+
+Reemplaza el formulario "Solicitud de servicio de rampa":
+
+1. **Solicitud** en `/reservas/rampa`, desde el portal del socio o cargada por el club. Pide fecha, botado o varado, la embarcación (nombre, matrícula/REY, eslora, manga), el vehículo, las personas y la aceptación de las condiciones. Se puede proponer un **turno de 30 minutos**, que queda retenido.
+2. **El club confirma o reasigna el turno** (plazo: 72 h) en *Reservas → Rampa náutica*, desde la agenda del día. La reserva pasa a pendiente de pago.
+3. **Pago** (4 cuotas sociales; el valor es editable): con el pago aprobado, el turno queda **confirmado**. El titular sube la **póliza de seguro RC** y el staff la valida.
+4. **Maniobra:** check-in. Si se pasa de los 30 minutos, **excedente** (4 cuotas por cada 30 minutos extra).
+
+Turnos, horario (08–19), anticipación y condiciones se editan en Configuración. Las imágenes del Náutico y de Barlovento están en `prisma/assets/`, y el seed las sube al storage.
+
+### Tablero por área
+
+Cada tarjeta en *Áreas* abre el **tablero del área**: reservas e instalaciones del área, con accesos directos; profesores por nivel y vencimientos; grupos; asistencia de los últimos 30 días; inventario y stock bajo; y las clases de hoy con el botón "Tomar asistencia". La configuración del área está en el botón **Configurar área**.
+
 ### Pagos: Mercado Pago
 
 La integración está **preparada**: Checkout Pro, un webhook que valida la firma `x-signature`, consulta el pago a la API (no confía en el contenido del aviso) y es idempotente. Para activarla:
@@ -314,8 +329,8 @@ En AWS (App Runner, ECS o ALB), configurá el health check del contenedor contra
 pnpm test
 ```
 
-- **Unitarios** (`pnpm test`, 128 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
-- **Integración** (`pnpm test:int`, requiere `pnpm infra:up`). Corren contra Postgres real: concurrencia y sobreventa, DNI duplicado, precio de socio y superposición de parcelas.
+- **Unitarios** (`pnpm test`, 135 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
+- **Integración** (`pnpm test:int`, requiere `pnpm infra:up`). Corren contra Postgres real: concurrencia y sobreventa, DNI duplicado, precio de socio, superposición de parcelas y turnos de rampa.
 
 Archivos de tests:
 

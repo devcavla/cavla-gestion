@@ -4,7 +4,7 @@ import type { BookingChannel, Prisma } from "@prisma/client";
 import { db } from "../db";
 import { addDays, nightsBetween } from "../dates";
 import { UserError } from "../action";
-import { checkBookingWindow, holdUntil, quote, readSettings, resolveGuest, timesOverlap, type GuestIn, type PriceCategory } from "./rules";
+import { checkBookingWindow, holdUntil, quote, readSettings, resolveGuest, timesOverlap, readRampSettings, isValidSlot, addMinutes, type GuestIn, type PriceCategory } from "./rules";
 
 export const ACTIVE_STATUSES = ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"] as const;
 
@@ -283,4 +283,103 @@ export async function createParcelBooking(input: ParcelBookingInput, ctx: Create
       },
     });
   });
+}
+
+// ───────── Rampa del Náutico ─────────
+export const RAMP_HOLDING = ["REQUESTED", "CONFIRMED", "CHECKED_IN"] as const;
+
+/** Turnos ocupados de la rampa en un día (las solicitudes también retienen su turno propuesto) */
+export async function rampBusy(facilityId: string, day: Date, tx: Prisma.TransactionClient | typeof db = db, excludeId?: string) {
+  return tx.booking.findMany({
+    where: {
+      facilityId, checkIn: day, startTime: { not: null }, ...(excludeId ? { id: { not: excludeId } } : {}),
+      OR: [{ status: { in: [...RAMP_HOLDING] } }, { status: "PENDING_PAYMENT", holdExpiresAt: { gt: new Date() } }],
+    },
+    select: { id: true, code: true, startTime: true, endTime: true, contactName: true, status: true, details: true },
+  });
+}
+
+export type RampDetails = {
+  operation: "BOTADO" | "VARADO";
+  boatName: string;
+  registration: string; // matrícula / REY
+  length: string; // eslora
+  beam: string; // manga
+  vehicle: "AUTO" | "CAMIONETA" | "TRACCION_SIMPLE" | "DOBLE_TRACCION";
+  people: number;
+};
+
+export type RampRequestInput = {
+  day: Date;
+  startTime?: string | null; // turno propuesto (opcional)
+  contactName: string;
+  contactPhone: string;
+  contactEmail?: string | null;
+  contactDni: string;
+  details: RampDetails;
+  acceptRules: boolean;
+  notes?: string | null;
+};
+
+export async function createRampRequest(input: RampRequestInput, ctx: CreateBookingCtx) {
+  const f = await db.facility.findFirst({ where: { kind: "RAMP", active: true }, include: { units: { where: { active: true }, take: 1 } } });
+  if (!f) throw new UserError("La rampa no está disponible");
+  const s = readRampSettings(f.settings);
+  if (!input.acceptRules) throw new UserError("Tenés que aceptar las condiciones / reglamento");
+  const now = new Date();
+  const earliest = new Date(now.getTime() + (ctx.staffOverride ? -7 * 86400000 : s.minLeadHours * 3600000));
+  if (input.day.getTime() + 24 * 3600000 <= earliest.getTime()) throw new UserError(ctx.staffOverride ? "La fecha ya pasó" : `Pedí el turno con al menos ${s.minLeadHours} h de anticipación`);
+  const closed = await closedDays(f.id, input.day, addDays(input.day, 1));
+  if (closed.size) throw new UserError("La rampa no opera ese día");
+  if (input.startTime && !isValidSlot(input.startTime, s)) throw new UserError("Turno fuera del horario de la rampa");
+
+  // Socio: por sesión (portal) o por DNI contra el padrón de socios activos
+  const member = ctx.memberId
+    ? await db.member.findUnique({ where: { id: ctx.memberId } })
+    : await db.member.findFirst({ where: { dni: input.contactDni, status: "ACTIVO" } });
+  const isMember = !!member && member.status === "ACTIVO";
+  const rate = await db.rate.findFirst({
+    where: { facilityId: f.id, concept: "MANEUVER", category: isMember ? "SOCIO" : "NO_SOCIO", validFrom: { lte: input.day }, OR: [{ validTo: null }, { validTo: { gt: input.day } }] },
+    orderBy: { validFrom: "desc" },
+  });
+  const price = Number(rate?.amount ?? 0);
+  const { hash, token } = newAccessToken();
+
+  const booking = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${f.id}))`;
+    await expireHolds(tx);
+    if (input.startTime) {
+      const end = addMinutes(input.startTime, s.slotMinutes);
+      const busy = await rampBusy(f.id, input.day, tx);
+      if (busy.some((b) => timesOverlap(b, { startTime: input.startTime!, endTime: end }))) throw new UserError(`El turno de las ${input.startTime} ya está tomado: elegí otro`);
+    }
+    return tx.booking.create({
+      data: {
+        code: newBookingCode("RAM"),
+        facilityId: f.id,
+        unitId: f.units[0]?.id ?? null,
+        checkIn: input.day,
+        checkOut: addDays(input.day, 1),
+        startTime: input.startTime ?? null,
+        endTime: input.startTime ? addMinutes(input.startTime, s.slotMinutes) : null,
+        status: "REQUESTED",
+        channel: ctx.channel,
+        memberId: isMember ? member!.id : null,
+        contactName: isMember ? `${member!.firstName} ${member!.lastName}` : input.contactName,
+        contactDni: isMember ? member!.dni : input.contactDni,
+        contactPhone: input.contactPhone,
+        contactEmail: input.contactEmail ?? null,
+        adultsMember: isMember ? input.details.people : 0,
+        adultsNonMember: isMember ? 0 : input.details.people,
+        details: input.details,
+        total: price,
+        notes: input.notes ?? null,
+        createdById: ctx.userId ?? null,
+        accessTokenHash: hash,
+        rulesAcceptedAt: now, rulesVersion: f.rulesVersion, rulesAcceptIp: ctx.ip ?? null,
+        lines: { create: [{ description: `Maniobra de ${input.details.operation === "BOTADO" ? "botado" : "varado"} (${s.slotMinutes} min)${isMember ? " – socio" : ""}`, quantity: 1, unitPrice: price, subtotal: price }] },
+      },
+    });
+  });
+  return { booking, token };
 }

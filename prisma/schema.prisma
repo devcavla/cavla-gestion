@@ -238,6 +238,7 @@ model Enrollment {
 enum FacilityKind {
   LODGING // alojamiento por noche con cupo de camas (Refugio Dormilón)
   DAY_USE // uso diurno: ingreso por persona + unidades numeradas por día (Barlovento: parcelas/parrillas)
+  RAMP // turnos cortos sobre un recurso único (rampa de botado/varado del Náutico)
 }
 
 model Facility {
@@ -297,6 +298,7 @@ enum RateConcept {
   ENTRY_PER_PERSON // ingreso por persona (Barlovento)
   UNIT_PER_DAY // parcela por día
   GRILL_PER_DAY // adicional por uso de parrilla
+  MANEUVER // maniobra de rampa (turno de N minutos); el excedente se cobra por turno adicional
 }
 
 enum PriceCategory {
@@ -333,6 +335,7 @@ model Blackout {
 // ───────────────────────── Reservas y pagos ─────────────────────────
 
 enum BookingStatus {
+  REQUESTED // solicitud: el club debe confirmar fecha/hora (rampa) — retiene el turno propuesto
   PENDING_PAYMENT // retiene cupo hasta holdExpiresAt
   CONFIRMED
   CHECKED_IN
@@ -391,7 +394,10 @@ model Booking {
   codeReleasedAt  DateTime? // cuándo se entregó el código del candado
   accessCode      String? // código entregado a esta reserva
   cancelReason    String?
-  // DAY_USE (Barlovento): horario de uso de la parcela
+  // RAMP: datos de la maniobra (operación, embarcación, eslora, manga, vehículo, personas) — validados con zod
+  details         Json?
+  insuranceOk     Boolean   @default(false) // seguro de RC vigente validado (rampa)
+  // DAY_USE (Barlovento) / RAMP: horario
   startTime       String? // "HH:MM"
   endTime         String?
   createdById     String?

@@ -4,6 +4,8 @@ import { StatusBadge } from "./status-badge";
 import { customerUpload, customerCancel, startOnlinePayment } from "@/server/bookings";
 import { visibleAccessCode } from "@/lib/booking/rules";
 import { paymentProvider } from "@/lib/payments";
+import { OPERATIONS, VEHICLES } from "@/lib/booking/ramp";
+import type { RampDetails } from "@/lib/booking/engine";
 import { displayDay, money } from "@/lib/dates";
 
 export async function BookingStatusView({ code, token }: { code: string; token: string | null }) {
@@ -17,10 +19,18 @@ export async function BookingStatusView({ code, token }: { code: string; token: 
   const paymentInReview = b.payments.some((p) => p.status === "PENDING" && p.receiptFileId);
   const trekkingSent = files.some((f) => f.category?.startsWith("Registro de trekking"));
   const code_ = visibleAccessCode(b);
-  const active = ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"].includes(b.status);
+  const active = ["REQUESTED", "PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"].includes(b.status);
+  const ramp = b.facility.kind === "RAMP";
+  const rd = ramp ? (b.details as RampDetails | null) : null;
+  const insuranceSent = files.some((f) => f.category === "Póliza de seguro RC");
   const online = paymentProvider().online;
 
-  const steps = [
+  const steps = ramp ? [
+    { label: "Solicitud enviada", done: true },
+    { label: b.status === "REQUESTED" ? "El club confirma fecha y hora (hasta 72 h)" : `Turno confirmado: ${b.startTime}–${b.endTime}`, done: b.status !== "REQUESTED" },
+    { label: paymentInReview && b.status === "PENDING_PAYMENT" ? "Pago: comprobante en revisión" : "Pago (el turno queda firme al abonar)", done: ["CONFIRMED", "CHECKED_IN", "COMPLETED"].includes(b.status) && pendingAmount <= 0 },
+    { label: insuranceSent && !b.insuranceOk ? "Seguro RC: en revisión" : "Seguro de responsabilidad civil vigente", done: b.insuranceOk },
+  ] : [
     { label: "Reserva creada y lugar retenido", done: true },
     { label: paymentInReview && b.status === "PENDING_PAYMENT" ? "Pago: comprobante en revisión" : "Pago", done: b.status !== "PENDING_PAYMENT" && pendingAmount <= 0 },
     ...(lodging
@@ -42,6 +52,9 @@ export async function BookingStatusView({ code, token }: { code: string; token: 
         <p className="text-sm text-muted">
           {displayDay(b.checkIn)}{lodging ? " (1 noche)" : ""}{b.unit ? ` · Parcela ${b.unit.number}` : ""}{b.startTime ? ` · ${b.startTime}–${b.endTime ?? ""}` : ""} · Responsable: {b.contactName}
         </p>
+        {rd && (
+          <p className="text-sm mt-2">{OPERATIONS[rd.operation]} · <b>{rd.boatName}</b> ({rd.registration}) · {rd.length} × {rd.beam} m · {VEHICLES[rd.vehicle]} · {rd.people} persona(s){b.startTime ? <> · Turno <b>{b.startTime}–{b.endTime}</b></> : " · horario a confirmar por el club"}</p>
+        )}
         {b.status === "PENDING_PAYMENT" && b.holdExpiresAt && (
           <p className="text-sm mt-2 text-accent">Tu lugar queda retenido hasta el {b.holdExpiresAt.toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short" })}. Si no se registra el pago, se libera.</p>
         )}
@@ -91,7 +104,16 @@ export async function BookingStatusView({ code, token }: { code: string; token: 
 
         {active && (
           <div className="space-y-4">
-            {pendingAmount > 0 && (
+            {ramp && !b.insuranceOk && (
+              <div className="card space-y-2">
+                <h2 className="h2">Seguro de responsabilidad civil</h2>
+                <p className="text-sm">Obligatorio: póliza vigente por daños a terceros con cláusula de no repetición a favor del CAVLA. Subí la póliza o el certificado de cobertura.</p>
+                <ActionForm action={customerUpload.bind(null, b.code, token, "seguro")} submit="Enviar póliza" className="space-y-2">
+                  <input type="file" name="file" accept="application/pdf,image/*" required className="text-sm" />
+                </ActionForm>
+              </div>
+            )}
+            {pendingAmount > 0 && b.status !== "REQUESTED" && (
               <div className="card space-y-3">
                 <h2 className="h2">Pagar {money(pendingAmount)}</h2>
                 {online && (
@@ -114,7 +136,7 @@ export async function BookingStatusView({ code, token }: { code: string; token: 
                 </ActionForm>
               </div>
             )}
-            {["PENDING_PAYMENT", "CONFIRMED"].includes(b.status) && (
+            {["REQUESTED", "PENDING_PAYMENT", "CONFIRMED"].includes(b.status) && (
               <ActionForm action={customerCancel.bind(null, b.code, token)} submit="Cancelar reserva" submitClass="btn btn-danger btn-sm" confirm="¿Cancelar la reserva? Se libera el lugar." />
             )}
           </div>

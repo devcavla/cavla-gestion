@@ -13,8 +13,8 @@ import { parseDay } from "@/lib/dates";
 import { sniff } from "@/lib/sniff";
 import { putObject, MAX_FILE_BYTES } from "@/lib/s3";
 import { assertActivityInScope } from "@/lib/scope";
-import { createBooking, createParcelBooking, tokenMatches, applyApprovedPayment, expireHolds } from "@/lib/booking/engine";
-import { readSettings, cutoffFor, type GuestIn } from "@/lib/booking/rules";
+import { createBooking, createParcelBooking, createRampRequest, rampBusy, tokenMatches, applyApprovedPayment, expireHolds } from "@/lib/booking/engine";
+import { readSettings, cutoffFor, readRampSettings, isValidSlot, addMinutes, timesOverlap, type GuestIn } from "@/lib/booking/rules";
 import { paymentProvider } from "@/lib/payments";
 
 async function clientIp() {
@@ -75,11 +75,12 @@ async function customerBooking(code: string, token: string | null) {
   return null;
 }
 
-export async function customerUpload(code: string, token: string | null, kind: "pago" | "trekking", _: ActionState, fd: FormData) {
+export async function customerUpload(code: string, token: string | null, kind: "pago" | "trekking" | "seguro", _: ActionState, fd: FormData) {
   return run(async () => {
     const b = await customerBooking(code, token);
     if (!b) throw new Error("No autorizado");
-    if (!["PENDING_PAYMENT", "CONFIRMED"].includes(b.status)) throw new UserError("La reserva no admite cambios");
+    const allowed = kind === "seguro" ? ["REQUESTED", "PENDING_PAYMENT", "CONFIRMED"] : ["PENDING_PAYMENT", "CONFIRMED"];
+    if (!allowed.includes(b.status)) throw new UserError(kind === "pago" && b.status === "REQUESTED" ? "Esperá a que el club confirme el horario para pagar" : "La reserva no admite cambios");
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) throw new UserError("Elegí un archivo");
     if (file.size > MAX_FILE_BYTES) throw new UserError("Máximo 10 MB");
@@ -88,7 +89,7 @@ export async function customerUpload(code: string, token: string | null, kind: "
     if (!type) throw new UserError("Formato no permitido (PDF, JPG, PNG o WEBP)");
     const key = await putObject("booking", b.id, file.name, type, bytes);
     const f = await db.fileObject.create({
-      data: { key, filename: file.name.slice(0, 200), contentType: type, size: file.size, entity: "Booking", entityId: b.id, category: kind === "pago" ? "Comprobante de pago" : "Registro de trekking PNNH" },
+      data: { key, filename: file.name.slice(0, 200), contentType: type, size: file.size, entity: "Booking", entityId: b.id, category: kind === "pago" ? "Comprobante de pago" : kind === "seguro" ? "Póliza de seguro RC" : "Registro de trekking PNNH" },
     });
     if (kind === "pago") {
       const pending = Number(b.total) - Number(b.paid);
@@ -96,7 +97,7 @@ export async function customerUpload(code: string, token: string | null, kind: "
       await db.payment.create({ data: { bookingId: b.id, provider: "manual", method: "TRANSFERENCIA", status: "PENDING", amount: pending, receiptFileId: f.id } });
     }
     await audit(null, `booking.customer_upload_${kind}`, "Booking", b.id, { fileId: f.id });
-    return kind === "pago" ? "Comprobante enviado: lo validamos y te confirmamos" : "Registro de trekking enviado";
+    return kind === "pago" ? "Comprobante enviado: lo validamos y te confirmamos" : kind === "seguro" ? "Póliza enviada" : "Registro de trekking enviado";
   });
 }
 
@@ -104,8 +105,9 @@ export async function customerCancel(code: string, token: string | null, _: Acti
   return run(async () => {
     const b = await customerBooking(code, token);
     if (!b) throw new Error("No autorizado");
-    if (!["PENDING_PAYMENT", "CONFIRMED"].includes(b.status)) throw new UserError("La reserva no se puede cancelar");
-    if (new Date() >= cutoffFor(b.checkIn, readSettings(b.facility.settings))) throw new UserError("Pasó el horario límite: comunicate con el club");
+    if (!["REQUESTED", "PENDING_PAYMENT", "CONFIRMED"].includes(b.status)) throw new UserError("La reserva no se puede cancelar");
+    const limit = b.facility.kind === "RAMP" ? b.checkIn : cutoffFor(b.checkIn, readSettings(b.facility.settings));
+    if (new Date() >= limit) throw new UserError("Pasó el horario límite: comunicate con el club");
     await db.booking.update({
       where: { id: b.id },
       data: { status: "CANCELLED", cancelReason: "Cancelada por el titular", needsReview: Number(b.paid) > 0 ? true : b.needsReview },
@@ -281,6 +283,7 @@ export async function releaseCode(bookingId: string, _: ActionState) {
 }
 
 const TRANSITIONS: Partial<Record<BookingStatus, BookingStatus[]>> = {
+  REQUESTED: ["CANCELLED"], // se confirma con confirmRampSlot
   PENDING_PAYMENT: ["CANCELLED", "CONFIRMED"],
   CONFIRMED: ["CHECKED_IN", "NO_SHOW", "CANCELLED"],
   CHECKED_IN: ["COMPLETED"],
@@ -500,5 +503,148 @@ export async function saveFacilityLocation(facilityId: string, _: ActionState, f
     }).parse(Object.fromEntries(fd.entries()));
     await db.facility.update({ where: { id: f.id }, data: { lat: d.lat, lng: d.lng, address: d.address ?? null } });
     revalidatePath("/admin/reservas/mapa");
+  });
+}
+
+// ───────────────────── Rampa del Náutico ─────────────────────
+const rampSchema = z.object({
+  date: z.string(),
+  startTime: z.preprocess((v) => (v === "" || v == null ? undefined : v), time.optional()),
+  contactName: reqStr(120),
+  contactPhone: reqStr(40),
+  contactEmail: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.string().trim().email("Email inválido").optional()),
+  contactDni: dni,
+  operation: z.enum(["BOTADO", "VARADO"]),
+  boatName: reqStr(80),
+  registration: reqStr(40),
+  length: reqStr(20),
+  beam: reqStr(20),
+  vehicle: z.enum(["AUTO", "CAMIONETA", "TRACCION_SIMPLE", "DOBLE_TRACCION"]),
+  people: z.coerce.number().int().min(1, "Al menos 1 persona").max(20),
+  notes: optStr,
+});
+
+function parseRampForm(fd: FormData) {
+  if (String(fd.get("website") ?? "")) throw new UserError("Solicitud inválida");
+  const d = rampSchema.parse(Object.fromEntries(fd.entries()));
+  return {
+    day: parseDay(d.date), startTime: d.startTime ?? null,
+    contactName: d.contactName, contactPhone: d.contactPhone, contactEmail: d.contactEmail ?? null, contactDni: d.contactDni,
+    details: { operation: d.operation, boatName: d.boatName, registration: d.registration, length: d.length, beam: d.beam, vehicle: d.vehicle, people: d.people },
+    acceptRules: fd.get("acceptRules") === "on", notes: d.notes ?? null,
+  };
+}
+
+/** Solicitud de rampa: web pública, portal del socio o staff (mismo formulario) */
+export async function requestRamp(_: ActionState, fd: FormData) {
+  let dest: string | null = null;
+  const r = await run(async () => {
+    const input = parseRampForm(fd);
+    const u = await getCurrentUser();
+    const staff = !!u && hasPerm(u, "bookings.manage");
+    const isMember = !!u?.memberId && u.role.key === "SOCIO";
+    if (staff) {
+      const f = await db.facility.findFirstOrThrow({ where: { kind: "RAMP" } });
+      assertActivityInScope(u!, f.activityId);
+    }
+    const { booking, token } = await createRampRequest(input, {
+      channel: staff ? "BACKOFFICE" : isMember ? "PORTAL_SOCIO" : "WEB_PUBLICA",
+      memberId: isMember ? u!.memberId : null, userId: u?.id ?? null, ip: await clientIp(), staffOverride: staff,
+    });
+    await audit(u?.id ?? null, "booking.ramp_request", "Booking", booking.id, { code: booking.code });
+    dest = staff ? `/admin/reservas/${booking.id}` : isMember ? `/socios/reservas/${booking.code}` : `/reservas/estado/${booking.code}?t=${token}`;
+  });
+  if (dest) redirect(dest);
+  return r;
+}
+
+/** El club confirma (o reasigna) el turno → queda pendiente de pago */
+export async function confirmRampSlot(bookingId: string, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("bookings.manage");
+    const b = await staffBooking(u, bookingId);
+    if (b.facility.kind !== "RAMP") throw new UserError("No es una reserva de rampa");
+    if (!["REQUESTED", "PENDING_PAYMENT", "CONFIRMED"].includes(b.status)) throw new UserError("La reserva no admite cambios de turno");
+    const s = readRampSettings(b.facility.settings);
+    const day = fd.get("date") ? parseDay(String(fd.get("date"))) : b.checkIn;
+    const start = time.parse(fd.get("startTime"));
+    if (!isValidSlot(start, s)) throw new UserError("Turno fuera del horario de la rampa");
+    const end = addMinutes(start, s.slotMinutes);
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${b.facilityId}))`;
+      const busy = await rampBusy(b.facilityId, day, tx, b.id);
+      if (busy.some((x) => timesOverlap(x, { startTime: start, endTime: end }))) throw new UserError(`El turno ${start} ya está ocupado`);
+      const toPending = b.status === "REQUESTED";
+      const holdTo = new Date(Math.min(Date.now() + 48 * 3600000, day.getTime() + 3 * 3600000 + Number(start.slice(0, 2)) * 3600000));
+      await tx.booking.update({
+        where: { id: b.id },
+        data: {
+          checkIn: day, checkOut: new Date(day.getTime() + 86400000), startTime: start, endTime: end,
+          ...(toPending ? (Number(b.total) <= Number(b.paid) ? { status: "CONFIRMED", holdExpiresAt: null } : { status: "PENDING_PAYMENT", holdExpiresAt: holdTo }) : {}),
+        },
+      });
+    });
+    await audit(u.id, "booking.ramp_confirm", "Booking", b.id, { date: day.toISOString().slice(0, 10), start });
+    touch(b);
+    return b.status === "REQUESTED" ? "Turno confirmado: queda pendiente de pago" : "Turno reasignado";
+  });
+}
+
+/** Excedente: cada turno adicional (30 min) se cobra igual que una maniobra */
+export async function addRampExtra(bookingId: string, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("payments.manage");
+    const b = await staffBooking(u, bookingId);
+    if (b.facility.kind !== "RAMP") throw new UserError("No es una reserva de rampa");
+    if (!["CONFIRMED", "CHECKED_IN", "COMPLETED"].includes(b.status)) throw new UserError("Sólo sobre maniobras confirmadas");
+    const n = z.coerce.number().int().min(1).max(10).parse(fd.get("blocks"));
+    const first = await db.bookingLine.findFirst({ where: { bookingId: b.id }, orderBy: { id: "asc" } });
+    const unit = Number(first?.unitPrice ?? 0);
+    const s = readRampSettings(b.facility.settings);
+    await db.$transaction([
+      db.bookingLine.create({ data: { bookingId: b.id, description: `Excedente de maniobra (${n} × ${s.slotMinutes} min)`, quantity: n, unitPrice: unit, subtotal: unit * n } }),
+      db.booking.update({ where: { id: b.id }, data: { total: { increment: unit * n } } }),
+    ]);
+    await audit(u.id, "booking.ramp_extra", "Booking", b.id, { blocks: n });
+    touch(b);
+    return "Excedente cargado: registrá el cobro";
+  });
+}
+
+export async function setInsurance(bookingId: string, ok: boolean, _: ActionState) {
+  return run(async () => {
+    const u = await requirePermission("bookings.manage");
+    const b = await staffBooking(u, bookingId);
+    await db.booking.update({ where: { id: b.id }, data: { insuranceOk: ok } });
+    await audit(u.id, ok ? "booking.insurance_ok" : "booking.insurance_undo", "Booking", b.id);
+    touch(b);
+    return ok ? "Seguro validado" : "Seguro marcado como pendiente";
+  });
+}
+
+export async function saveRampConfig(facilityId: string, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("facilities.manage");
+    const f = await staffFacility(u, facilityId);
+    const d = z.object({
+      openTime: time, closeTime: time,
+      slotMinutes: z.coerce.number().int().min(10).max(240),
+      minLeadHours: z.coerce.number().int().min(0).max(720),
+      confirmHours: z.coerce.number().int().min(1).max(720),
+      publicBooking: checkbox, active: checkbox,
+      infoText: optStr, rulesText: optStr, paymentInfo: optStr,
+    }).parse(Object.fromEntries(fd.entries()));
+    if (d.closeTime <= d.openTime) throw new UserError("El cierre debe ser posterior a la apertura");
+    const rulesChanged = (d.rulesText ?? null) !== f.rulesText;
+    await db.facility.update({
+      where: { id: f.id },
+      data: {
+        publicBooking: d.publicBooking, active: d.active, infoText: d.infoText ?? null, rulesText: d.rulesText ?? null, paymentInfo: d.paymentInfo ?? null,
+        settings: { openTime: d.openTime, closeTime: d.closeTime, slotMinutes: d.slotMinutes, minLeadHours: d.minLeadHours, confirmHours: d.confirmHours },
+        ...(rulesChanged ? { rulesVersion: { increment: 1 } } : {}),
+      },
+    });
+    await audit(u.id, "facility.update", "Facility", f.id, { rulesChanged });
+    revalidatePath("/admin/reservas/configuracion");
   });
 }

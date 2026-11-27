@@ -7,7 +7,7 @@ import { Nav, type NavItem } from "@/components/nav";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const u = await requireStaffArea();
   const items: NavItem[] = [{ href: "/admin", label: "Inicio" }];
-  if (hasPerm(u, "activities.manage")) items.push({ href: "/admin/actividades", label: "Áreas" });
+  items.push({ href: "/admin/actividades", label: "Áreas" });
   if (hasPerm(u, "staff.read")) items.push({ href: "/admin/profesores", label: "Profesores" });
   if (hasPerm(u, "members.read")) items.push({ href: "/admin/socios", label: "Socios" });
   if (hasPerm(u, "schedules.read")) items.push({ href: "/admin/horarios", label: "Grupos y asistencia" });

@@ -5,7 +5,10 @@ import { requirePermission, hasPerm, scopedActivityIds } from "@/lib/session";
 import { ActionForm } from "@/components/action-form";
 import { Files } from "@/components/files";
 import { StatusBadge } from "@/components/booking/status-badge";
-import { approvePayment, rejectPayment, registerPayment, setTrekking, verifyGuest, releaseCode, changeStatus, saveBookingNotes } from "@/server/bookings";
+import { approvePayment, rejectPayment, registerPayment, setTrekking, verifyGuest, releaseCode, changeStatus, saveBookingNotes, confirmRampSlot, addRampExtra, setInsurance } from "@/server/bookings";
+import { OPERATIONS, VEHICLES } from "@/lib/booking/ramp";
+import { readRampSettings, rampSlots } from "@/lib/booking/rules";
+import type { RampDetails } from "@/lib/booking/engine";
 import { displayDay, money } from "@/lib/dates";
 
 const CHANNEL: Record<string, string> = { BACKOFFICE: "Backoffice", PORTAL_SOCIO: "Portal del socio", WEB_PUBLICA: "Web pública", PORTERIA: "Portería" };
@@ -22,7 +25,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
   const pay = hasPerm(u, "payments.manage");
   const lodging = b.facility.kind === "LODGING";
   const pending = Number(b.total) - Number(b.paid);
-  const active = ["PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"].includes(b.status);
+  const active = ["REQUESTED", "PENDING_PAYMENT", "CONFIRMED", "CHECKED_IN"].includes(b.status);
   const st = (to: string, label: string, cls = "btn btn-ghost btn-sm", confirm?: string) =>
     manage && <ActionForm key={to} action={changeStatus.bind(null, b.id, to as never)} submit={label} submitClass={cls} confirm={confirm} className="inline-block" />;
 
@@ -82,6 +85,45 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
           )}
         </div>
 
+        {b.facility.kind === "RAMP" && (() => {
+          const x = b.details as RampDetails | null;
+          const slots = rampSlots(readRampSettings(b.facility.settings));
+          return (
+            <div className="card space-y-3 text-sm">
+              <h2 className="h2">Maniobra de rampa</h2>
+              {x && (
+                <dl className="grid grid-cols-2 gap-1">
+                  <dt className="text-muted">Operación</dt><dd>{OPERATIONS[x.operation]}</dd>
+                  <dt className="text-muted">Embarcación</dt><dd>{x.boatName}</dd>
+                  <dt className="text-muted">Matrícula/REY</dt><dd>{x.registration}</dd>
+                  <dt className="text-muted">Eslora × manga</dt><dd>{x.length} × {x.beam} m</dd>
+                  <dt className="text-muted">Vehículo</dt><dd>{VEHICLES[x.vehicle]}</dd>
+                  <dt className="text-muted">Personas</dt><dd>{x.people}</dd>
+                  <dt className="text-muted">Turno</dt><dd className="font-semibold">{b.startTime ? `${b.startTime}–${b.endTime}` : "a asignar"}</dd>
+                </dl>
+              )}
+              {manage && ["REQUESTED", "PENDING_PAYMENT", "CONFIRMED"].includes(b.status) && (
+                <ActionForm action={confirmRampSlot.bind(null, b.id)} submit={b.status === "REQUESTED" ? "Confirmar turno" : "Reasignar turno"} submitClass="btn btn-sm" className="flex flex-wrap gap-2 items-end border-t border-border pt-3">
+                  <input className="input w-auto" type="date" name="date" defaultValue={b.checkIn.toISOString().slice(0, 10)} />
+                  <select className="input w-28" name="startTime" defaultValue={b.startTime ?? ""} required>
+                    <option value="" disabled>Hora</option>
+                    {slots.map((s) => <option key={s.start} value={s.start}>{s.start}</option>)}
+                  </select>
+                </ActionForm>
+              )}
+              <div className="flex items-center justify-between border-t border-border pt-3">
+                <span>Seguro RC (cláusula de no repetición)</span>
+                {b.insuranceOk ? <span className="badge badge-ok">Validado</span> : <span className="badge badge-accent">Pendiente</span>}
+              </div>
+              {manage && active && <ActionForm action={setInsurance.bind(null, b.id, !b.insuranceOk)} submit={b.insuranceOk ? "Marcar pendiente" : "Validar seguro"} submitClass="btn btn-ghost btn-sm" />}
+              {pay && ["CONFIRMED", "CHECKED_IN", "COMPLETED"].includes(b.status) && (
+                <ActionForm action={addRampExtra.bind(null, b.id)} submit="Cargar excedente" submitClass="btn btn-ghost btn-sm" className="flex gap-2 items-end border-t border-border pt-3">
+                  <label className="text-xs text-muted">Turnos extra de 30 min<input className="input w-24" type="number" name="blocks" min={1} max={10} defaultValue={1} /></label>
+                </ActionForm>
+              )}
+            </div>
+          );
+        })()}
         {lodging && (
           <div className="card space-y-3 text-sm">
             <h2 className="h2">Ingreso al refugio</h2>

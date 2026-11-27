@@ -69,7 +69,7 @@ async function main() {
   // Grupo familiar del socio de ejemplo
   await db.member.updateMany({ where: { number: { in: [1007, 1008] } }, data: { holderId: socio.id } });
   const demoUsers = [
-    { email: "reservas@cavla.com.ar", name: "Laura Reservas", role: "RESERVAS", scopes: ["dormilon", "refugio-yeti", "barlovento"] },
+    { email: "reservas@cavla.com.ar", name: "Laura Reservas", role: "RESERVAS", scopes: ["dormilon", "refugio-yeti", "barlovento", "nautica"] },
     { email: "coord.ski@cavla.com.ar", name: "Pablo Coordinador Ski", role: "COORDINADOR", scopes: ["esqui"] },
     { email: "profesor@cavla.com.ar", name: "Martín Quiroga", role: "PROFESOR", scopes: ["esqui"] },
     { email: "secretaria@cavla.com.ar", name: "Carla Secretaría", role: "ADMINISTRATIVO", scopes: [] },
@@ -130,6 +130,25 @@ async function main() {
         lines: { create: [{ description: `Parcela ${n}`, quantity: 1, unitPrice: total - (grill ? (m ? 5000 : 8000) : 0), subtotal: total - (grill ? (m ? 5000 : 8000) : 0) }, ...(grill ? [{ description: "Uso de parrilla", quantity: 1, unitPrice: m ? 5000 : 8000, subtotal: m ? 5000 : 8000 }] : [])] },
       } });
     }
+  }
+
+  // ───── Rampa: una solicitud a confirmar y un turno confirmado ─────
+  const rampa = await db.facility.findUnique({ where: { slug: "rampa" }, include: { units: true } });
+  if (rampa && (await db.booking.count({ where: { facilityId: rampa.id } })) === 0) {
+    const det = (op: string, name: string, reg: string, len: string, beam: string, veh: string, p: number) => ({ operation: op, boatName: name, registration: reg, length: len, beam, vehicle: veh, people: p });
+    await db.booking.create({ data: {
+      code: "RAM-DEMO01", facilityId: rampa.id, unitId: rampa.units[0]?.id, checkIn: day(3), checkOut: day(4), startTime: "10:00", endTime: "10:30", status: "REQUESTED", channel: "WEB_PUBLICA",
+      contactName: "Martín Etchegoyen", contactPhone: "294 412-3344", contactEmail: "martin@ejemplo.com", contactDni: "27444555", adultsNonMember: 2, total: 40000, accessTokenHash: tok(),
+      details: det("BOTADO", "Cormorán", "REY 12345", "6.5", "2.4", "CAMIONETA", 2), rulesAcceptedAt: new Date(), rulesVersion: 1,
+      lines: { create: [{ description: "Maniobra de botado (30 min)", quantity: 1, unitPrice: 40000, subtotal: 40000 }] },
+    } });
+    await db.booking.create({ data: {
+      code: "RAM-DEMO02", facilityId: rampa.id, unitId: rampa.units[0]?.id, checkIn: day(1), checkOut: day(2), startTime: "16:00", endTime: "16:30", status: "CONFIRMED", channel: "PORTAL_SOCIO", memberId: socio.id,
+      contactName: "Juan Pérez", contactPhone: "294 455-0001", contactDni: socio.dni, adultsMember: 3, total: 40000, paid: 40000, insuranceOk: true, accessTokenHash: tok(),
+      details: det("VARADO", "Nahuel II", "REY 98765", "7.2", "2.6", "DOBLE_TRACCION", 3), rulesAcceptedAt: new Date(), rulesVersion: 1,
+      lines: { create: [{ description: "Maniobra de varado (30 min) – socio", quantity: 1, unitPrice: 40000, subtotal: 40000 }] },
+      payments: { create: { provider: "manual", method: "TRANSFERENCIA", status: "APPROVED", amount: 40000 } },
+    } });
   }
 
   // ───── Inventario de ejemplo ─────

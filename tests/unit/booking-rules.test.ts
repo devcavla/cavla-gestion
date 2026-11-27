@@ -74,3 +74,19 @@ describe("Barlovento: superposición de horarios en una parcela", () => {
   it("turnos consecutivos no chocan", () => expect(timesOverlap({ startTime: "10:00", endTime: "14:00" }, { startTime: "14:00", endTime: "19:00" })).toBe(false));
   it("turnos superpuestos chocan", () => expect(timesOverlap({ startTime: "10:00", endTime: "15:00" }, { startTime: "14:00", endTime: "19:00" })).toBe(true));
 });
+
+import { rampSlots, isValidSlot, addMinutes, DEFAULT_RAMP } from "@/lib/booking/rules";
+describe("rampa: turnos", () => {
+  it("turnos de 30 min de 08:00 a 19:00 → 22 turnos, el último 18:30–19:00", () => {
+    const s = rampSlots(DEFAULT_RAMP);
+    expect(s).toHaveLength(22);
+    expect(s[0]).toEqual({ start: "08:00", end: "08:30" });
+    expect(s.at(-1)).toEqual({ start: "18:30", end: "19:00" });
+  });
+  it("sólo acepta turnos alineados a la grilla y dentro del horario", () => {
+    expect(isValidSlot("10:30", DEFAULT_RAMP)).toBe(true);
+    expect(isValidSlot("10:15", DEFAULT_RAMP)).toBe(false);
+    expect(isValidSlot("19:00", DEFAULT_RAMP)).toBe(false);
+  });
+  it("addMinutes", () => expect(addMinutes("09:45", 30)).toBe("10:15"));
+});

@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="min-h-screen md:flex">
-      <aside className="md:w-60 md:min-h-screen bg-brand-dark text-white p-4 flex md:flex-col gap-4">
+      <aside className="md:w-60 md:shrink-0 md:min-h-screen bg-brand-dark text-white p-4 flex md:flex-col gap-4">
         <Link href="/admin" className="flex items-center gap-2">
           <span className="bg-white rounded-lg p-1"><Image src="/logo-cavla.png" alt="CAVLA" width={40} height={32} /></span>
           <span className="font-semibold hidden md:inline">CAVLA Gestión</span>
@@ -33,7 +33,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <form action={logoutAction}><button className="hover:text-white cursor-pointer">Cerrar sesión</button></form>
         </div>
       </aside>
-      <main className="flex-1 p-4 md:p-8 max-w-6xl">{children}</main>
+      {/* min-w-0: sin esto, una tabla ancha estira el flex item y desborda la página en vez de scrollear dentro de la card */}
+      <main className="flex-1 min-w-0 p-4 md:p-8 max-w-6xl">{children}</main>
     </div>
   );
 }

@@ -3,16 +3,18 @@ import Link from "next/link";
 import { requireStaffArea, hasPerm } from "@/lib/session";
 import { logoutAction } from "@/server/auth-actions";
 import { Nav, type NavItem } from "@/components/nav";
+import { getPendingTasks, navBadges } from "@/lib/pending";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const u = await requireStaffArea();
+  const badges = navBadges(await getPendingTasks(u));
   const items: NavItem[] = [{ href: "/admin", label: "Inicio" }];
   items.push({ href: "/admin/actividades", label: "Áreas" });
-  if (hasPerm(u, "staff.read")) items.push({ href: "/admin/profesores", label: "Profesores" });
+  if (hasPerm(u, "staff.read")) items.push({ href: "/admin/profesores", label: "Profesores", badge: badges.profesores });
   if (hasPerm(u, "members.read")) items.push({ href: "/admin/socios", label: "Socios" });
   if (hasPerm(u, "schedules.read")) items.push({ href: "/admin/horarios", label: "Grupos y asistencia" });
-  if (hasPerm(u, "bookings.read")) items.push({ href: "/admin/reservas", label: "Reservas" });
-  if (hasPerm(u, "inventory.read")) items.push({ href: "/admin/inventario", label: "Inventario" });
+  if (hasPerm(u, "bookings.read")) items.push({ href: "/admin/reservas", label: "Reservas", badge: badges.reservas });
+  if (hasPerm(u, "inventory.read")) items.push({ href: "/admin/inventario", label: "Inventario", badge: badges.inventario });
   if (hasPerm(u, "users.manage")) items.push({ href: "/admin/usuarios", label: "Usuarios y roles" });
   if (hasPerm(u, "audit.read")) items.push({ href: "/admin/auditoria", label: "Auditoría" });
 

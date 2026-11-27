@@ -246,6 +246,27 @@ Reemplaza el formulario "Solicitud de servicio de rampa":
 
 Turnos, horario (08–19), anticipación y condiciones se editan en Configuración. Las imágenes del Náutico y de Barlovento están en `prisma/assets/`, y el seed las sube al storage.
 
+### Pendientes
+
+Hay un único cálculo de tareas pendientes (`src/lib/pending.ts`), filtrado por el rol y el área de cada usuario. Se muestra en tres lugares:
+- **Menú lateral:** contadores en Reservas, Inventario y Profesores. Naranja si requiere acción, gris si es un aviso.
+- **Inicio:** lista de *Pendientes*, con la prioridad (Urgente / Hoy / Aviso), el área y un botón que lleva directo a resolverlo.
+- **Tablero de cada área:** los pendientes de esa área.
+
+Tareas que detecta:
+
+| Prioridad | Tarea |
+|---|---|
+| Urgente | Comprobantes de pago para validar |
+| Urgente | Solicitudes de rampa (plazo de 72 h) |
+| Urgente | Reservas de refugio sin registro de trekking en los próximos 3 días |
+| Hoy | Códigos de candado para liberar |
+| Hoy | Reservas de hoy sin cobrar (Barlovento) |
+| Hoy | Socios CAB a verificar y reintegros |
+| Aviso | Stock bajo |
+| Aviso | Préstamos vencidos |
+| Aviso | Certificaciones o seguros de profesores por vencer (pasa a "Hoy" si ya venció) |
+
 ### Tablero por área
 
 Cada tarjeta en *Áreas* abre el **tablero del área**: reservas e instalaciones del área, con accesos directos; profesores por nivel y vencimientos; grupos; asistencia de los últimos 30 días; inventario y stock bajo; y las clases de hoy con el botón "Tomar asistencia". La configuración del área está en el botón **Configurar área**.
@@ -330,7 +351,7 @@ En AWS (App Runner, ECS o ALB), configurá el health check del contenedor contra
 pnpm test
 ```
 
-- **Unitarios** (`pnpm test`, 137 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
+- **Unitarios** (`pnpm test`, 139 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
 - **Integración** (`pnpm test:int`, requiere `pnpm infra:up`). Corren contra Postgres real: concurrencia y sobreventa, DNI duplicado, precio de socio, superposición de parcelas, turnos de rampa y de la cancha de vóley.
 
 Archivos de tests:

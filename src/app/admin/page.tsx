@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireStaffArea, scopedActivityIds, hasPerm } from "@/lib/session";
 import { addDays, displayDay, todayAR } from "@/lib/dates";
+import { getPendingTasks } from "@/lib/pending";
+import { PendingList } from "@/components/pending-list";
 
 export default async function Dashboard() {
   const u = await requireStaffArea();
@@ -25,19 +26,7 @@ export default async function Dashboard() {
     }),
   ]);
 
-  const facScope = scope ? { facility: { activityId: { in: scope } } } : {};
-  const [receipts, review, lowStock, overdue] = await Promise.all([
-    hasPerm(u, "bookings.read") ? db.payment.count({ where: { status: "PENDING", receiptFileId: { not: null }, booking: facScope } }) : 0,
-    hasPerm(u, "bookings.read") ? db.booking.count({ where: { needsReview: true, ...facScope } }) : 0,
-    hasPerm(u, "inventory.read") ? db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM "InventoryItem" WHERE active AND "minQuantity" IS NOT NULL AND quantity <= "minQuantity" ${scope ? Prisma.sql`AND "activityId" IN (${Prisma.join(scope)})` : Prisma.empty}`.then((r) => Number(r[0]?.n ?? 0)) : 0,
-    hasPerm(u, "inventory.read") ? db.inventoryLoan.count({ where: { returnedAt: null, dueDate: { lt: todayAR() }, ...(scope ? { item: { activityId: { in: scope } } } : {}) } }) : 0,
-  ]);
-  const alerts = [
-    { n: receipts, label: "comprobantes de pago a validar", href: "/admin/reservas" },
-    { n: review, label: "reservas a revisar (socios CAB / reintegros)", href: "/admin/reservas" },
-    { n: lowStock, label: "ítems con stock bajo", href: "/admin/inventario?bajo=1" },
-    { n: overdue, label: "préstamos de equipo vencidos", href: "/admin/inventario" },
-  ].filter((a) => a.n > 0);
+  const tasks = await getPendingTasks(u);
 
   const stats = [
     { label: "Socios activos", value: members, href: "/admin/socios", show: hasPerm(u, "members.read") },
@@ -48,11 +37,7 @@ export default async function Dashboard() {
   return (
     <div className="space-y-6">
       <h1 className="h1">Hola, {u.name.split(" ")[0]}</h1>
-      {alerts.length > 0 && (
-        <div className="card border-accent space-y-1">
-          {alerts.map((a) => <Link key={a.label} href={a.href} className="block text-sm link">⚠ {a.n} {a.label}</Link>)}
-        </div>
-      )}
+      <PendingList tasks={tasks} />
       <div className="grid sm:grid-cols-3 gap-4">
         {stats.map((s) => (
           <Link key={s.label} href={s.href} className="card hover:border-brand">
@@ -62,7 +47,7 @@ export default async function Dashboard() {
         ))}
       </div>
       {hasPerm(u, "staff.read") && <div className="card">
-        <h2 className="h2 mb-3">Vencimientos próximos (45 días)</h2>
+        <h2 className="h2 mb-3">Detalle de vencimientos de profesores (45 días)</h2>
         {expiring.length === 0 ? (
           <p className="text-sm text-muted">Sin certificaciones ni seguros por vencer.</p>
         ) : (

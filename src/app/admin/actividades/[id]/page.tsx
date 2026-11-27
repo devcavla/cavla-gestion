@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { requireStaffArea, scopedActivityIds, hasPerm } from "@/lib/session";
 import { arDay } from "@/lib/booking/rules";
 import { addDays, DAYS, money } from "@/lib/dates";
+import { getPendingTasks } from "@/lib/pending";
+import { PendingList } from "@/components/pending-list";
 
 const FACILITY_LINK: Record<string, (slug: string) => { href: string; label: string }[]> = {
   LODGING: (slug) => [{ href: `/admin/reservas?inst=${slug}`, label: "Ver reservas" }, { href: `/admin/reservas/nueva?r=${slug}`, label: "Nueva reserva" }],
@@ -45,6 +47,7 @@ export default async function AreaHub({ params }: { params: Promise<{ id: string
     pending: await db.booking.count({ where: { facilityId: f.id, status: { in: ["REQUESTED"] } } }) + await db.payment.count({ where: { status: "PENDING", receiptFileId: { not: null }, booking: { facilityId: f.id } } }),
   })));
 
+  const areaTasks = (await getPendingTasks(u)).filter((t) => t.area?.id === a.id);
   const limit = addDays(today, 45);
   const expiring = staff.filter((s) => (s.certificationExpiry && s.certificationExpiry <= limit) || (s.insuranceExpiry && s.insuranceExpiry <= limit)).length;
   const byLevel = Object.entries(staff.reduce<Record<string, number>>((m, s) => { const k = s.level ?? "Sin nivel"; m[k] = (m[k] ?? 0) + 1; return m; }, {}));
@@ -67,6 +70,8 @@ export default async function AreaHub({ params }: { params: Promise<{ id: string
         </div>
         {hasPerm(u, "activities.manage") && <Link href={`/admin/actividades/${a.id}/configurar`} className="btn btn-ghost">Configurar área</Link>}
       </div>
+
+      <PendingList tasks={areaTasks} showArea={false} title={`Pendientes de ${a.name}`} />
 
       {facStats.length > 0 && hasPerm(u, "bookings.read") && (
         <section className="space-y-3">

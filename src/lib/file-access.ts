@@ -16,6 +16,9 @@ const ENTITIES = {
   Facility: { read: "any-user", write: "facilities.manage", path: () => `/admin/reservas/configuracion` },
   // Estatuto y fotos del club: los ve cualquier socio desde su portal
   Club: { read: "any-user", write: "club.manage", path: () => `/admin/club` },
+  // Imágenes de beneficios y eventos: las ve cualquier socio logueado
+  Benefit: { read: "any-user", write: "club.manage", path: () => `/admin/beneficios` },
+  ClubEvent: { read: "any-user", write: "events.manage", path: (id) => `/admin/eventos/${id}` },
 } satisfies Record<string, Rule>;
 export type FileEntity = keyof typeof ENTITIES;
 

@@ -336,6 +336,8 @@ async function main() {
       whatsapp: "+54 9 2944 127158",
       officeHours: "Completar los horarios de atención de secretaría.",
       about: "El Club Andino Villa La Angostura nuclea desde 1974 las actividades de montaña, náutica y deportivas de la Villa.",
+      brioUrl: "https://cavla.brio.club",
+      brioNote: "Las cuotas y el estado de cuenta se gestionan en Brio, con tu usuario de socio. También está la app CAVLA Sede Virtual.",
     },
   });
 

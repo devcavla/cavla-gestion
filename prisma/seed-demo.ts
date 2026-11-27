@@ -202,6 +202,49 @@ async function main() {
       }
     }
   }
+  // ───── Beneficios y eventos de ejemplo ─────
+  if ((await db.benefit.count()) === 0) {
+    await db.benefit.createMany({
+      data: [
+        { business: "Fischer Ski Rental", title: "50% de descuento", category: "Deportes y equipamiento", howTo: "Presentando la credencial de socio", featured: true, validUntil: new Date("2030-01-01"), order: 1 },
+        { business: "40 Bramadores", title: "20% de descuento", category: "Turismo y alojamiento", description: "Refugio de mar & estepa", featured: true, validUntil: new Date("2027-03-31"), order: 2 },
+        { business: "Barber Club", title: "20% de descuento", category: "Servicios", order: 3 },
+        { business: "El Capricho Pueblo", title: "15% de descuento", category: "Gastronomía", order: 4 },
+        { business: "Sasso Café", title: "10% de descuento", category: "Gastronomía", order: 5 },
+        { business: "Yerbas Agroecológicas Caleufú", title: "10% de descuento para socios", category: "Otros", order: 6 },
+      ],
+    });
+  }
+  if ((await db.clubEvent.count()) === 0) {
+    const at = (n: number, h: number) => { const t = new Date(Date.now() + n * 86400000); t.setHours(h, 0, 0, 0); return t; };
+    const barloFac = await db.facility.findUnique({ where: { slug: "barlovento" } });
+    await db.clubEvent.create({ data: {
+      title: "Fiesta de los Jardines · puesto de rabas del CAVLA", kind: "EVENTO", published: true,
+      summary: "Como todos los años ponemos el puesto de rabas. Es nuestra principal recaudación del verano.",
+      description: "Armamos el puesto el viernes a la tarde y atendemos sábado y domingo. Se necesita gente para la parrilla, para atender y para el armado y desarme.",
+      startAt: at(12, 18), endAt: at(14, 23), location: "Plaza de los Jardines",
+      needsVolunteers: true, volunteersNeeded: 20,
+      volunteerCall: "Necesitamos parrilleros, gente para atender el puesto y para el armado. Con dos horas que puedas dar ya nos ayudás un montón.",
+      volunteerRoles: ["Parrilla", "Atención al público", "Armado y desarme", "Compras y logística"],
+    } });
+    await db.clubEvent.create({ data: {
+      title: "Asamblea General Ordinaria", kind: "ASAMBLEA", published: true,
+      summary: "Memoria y balance del ejercicio, y elección de la comisión directiva.",
+      description: "Se trata la memoria y el balance, y se renuevan los cargos de la comisión directiva. Participan los socios con la cuota al día.",
+      startAt: at(25, 19), location: "Sede Centro · Las Frutillas 47",
+      needsVolunteers: false,
+    } });
+    await db.clubEvent.create({ data: {
+      title: "Jornada de mantenimiento en Barlovento", kind: "JORNADA_TRABAJO", published: true,
+      summary: "Ponemos a punto las parcelas y las parrillas antes de la temporada.",
+      startAt: at(5, 9), endAt: at(5, 17), location: "Barlovento",
+      facilityId: barloFac?.id ?? null,
+      needsVolunteers: true, volunteersNeeded: 12,
+      volunteerCall: "Llevá guantes si tenés. El club pone el almuerzo.",
+      volunteerRoles: ["Limpieza y desmalezado", "Reparación de parrillas", "Pintura"],
+    } });
+  }
+
   console.log(`Datos de ejemplo cargados. Usuarios demo con contraseña: ${process.env.SEED_DEMO_PASSWORD ? "(SEED_DEMO_PASSWORD)" : pw}`);
 }
 

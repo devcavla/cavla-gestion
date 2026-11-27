@@ -294,6 +294,12 @@ Las boyas se asignan **por temporada** (no por día) a un socio y su embarcació
 - Una boya, un titular por temporada; y un socio, una sola boya por temporada.
 - Se registra la embarcación (nombre, matrícula, eslora, manga), el seguro y el arancel. **Al cobrar, el ingreso entra solo en la caja** del área Náutica.
 
+### Portal del socio: beneficios, eventos y cuotas
+
+- **Beneficios socio CAVLA** (`/socios/beneficios`): descuentos de comercios adheridos, con destacados, buscador por comercio o rubro, vigencia, cómo usar el beneficio y contacto. Se cargan en `/admin/beneficios`.
+- **Próximos eventos** (`/socios/eventos`): asambleas, fiestas, competencias y jornadas de trabajo, con la convocatoria **"necesitamos tu ayuda, ¡sumate!"**. El socio elige en qué puede ayudar y queda anotado; el club ve y confirma la lista en `/admin/eventos`. Si el evento está vinculado a una instalación, aparece el botón para reservarla.
+- **Cuotas y pagos** (`/socios/pagos`): explica que el estado de cuenta y las cuotas se gestionan en **Brio**, el sistema del club, con el enlace para entrar. **Este sistema no gestiona dinero de socios:** no cobra cuotas, no las genera ni guarda datos de tarjetas. Lo único que se paga acá son las reservas, y eso queda aclarado en la misma pantalla.
+
 ### Pendientes
 
 Hay un único cálculo de tareas pendientes (`src/lib/pending.ts`), filtrado por el rol y el área de cada usuario. Se muestra en tres lugares:

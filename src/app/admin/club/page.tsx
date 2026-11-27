@@ -3,6 +3,7 @@ import { requirePermission } from "@/lib/session";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { saveClubInfo, uploadStatute, addPhoto, savePhoto, deletePhoto } from "@/server/club";
+import { saveBrioInfo } from "@/server/community";
 
 /* eslint-disable @next/next/no-img-element -- imágenes privadas servidas por URL firmada */
 export default async function AdminClub() {
@@ -35,6 +36,15 @@ export default async function AdminClub() {
         <Field label="Sitio web"><input className="input" name="website" defaultValue={info?.website ?? ""} /></Field>
         <Field label="Horarios de secretaría (uno por línea)" className="sm:col-span-2 lg:col-span-3"><textarea className="input" name="officeHours" rows={3} defaultValue={info?.officeHours ?? ""} /></Field>
         <Field label="Reseña / historia" className="sm:col-span-2 lg:col-span-3"><textarea className="input" name="about" rows={5} defaultValue={info?.about ?? ""} /></Field>
+      </ActionForm>
+
+      <ActionForm action={saveBrioInfo} className="card grid sm:grid-cols-3 gap-3">
+        <div className="sm:col-span-3">
+          <h2 className="h2">Cuotas y pagos (sistema Brio)</h2>
+          <p className="text-xs text-muted">Este sistema no gestiona dinero de socios: sólo enlaza a Brio y explica de dónde sale la información.</p>
+        </div>
+        <Field label="Enlace a Brio"><input className="input" name="brioUrl" defaultValue={info?.brioUrl ?? ""} placeholder="https://cavla.brio.club" /></Field>
+        <Field label="Aclaración para el socio" className="sm:col-span-2"><input className="input" name="brioNote" defaultValue={info?.brioNote ?? ""} /></Field>
       </ActionForm>
 
       <ActionForm action={uploadStatute} submit="Subir estatuto" className="card flex flex-wrap items-end gap-3">

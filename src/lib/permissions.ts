@@ -22,6 +22,7 @@ export const PERMISSIONS = {
   "budget.approve": "Aprobar y cerrar presupuestos anuales",
   "files.upload": "Subir archivos",
   "club.manage": "Editar los datos institucionales, el estatuto y las fotos",
+  "events.manage": "Crear eventos del club y gestionar voluntarios",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -49,7 +50,7 @@ export const DEFAULT_ROLES: { key: string; name: string; description: string; pe
     key: "COORDINADOR",
     name: "Coordinador de área",
     description: "Profesores, grupos, horarios, asistencia e inventario de sus áreas",
-    permissions: ["staff.read", "staff.manage", "schedules.read", "schedules.manage", "attendance.take", "members.read", "inventory.read", "inventory.manage", "files.upload"],
+    permissions: ["staff.read", "staff.manage", "schedules.read", "schedules.manage", "attendance.take", "members.read", "inventory.read", "inventory.manage", "events.manage", "files.upload"],
   },
   {
     key: "PROFESOR",
@@ -67,7 +68,7 @@ export const DEFAULT_ROLES: { key: string; name: string; description: string; pe
     key: "ADMINISTRATIVO",
     name: "Administración / Secretaría",
     description: "Socios, reservas y pagos",
-    permissions: ["members.read", "members.manage", "members.files", "bookings.read", "bookings.manage", "payments.manage", "schedules.read", "staff.read", "inventory.read", "finance.read", "club.manage", "files.upload"],
+    permissions: ["members.read", "members.manage", "members.files", "bookings.read", "bookings.manage", "payments.manage", "schedules.read", "staff.read", "inventory.read", "finance.read", "club.manage", "events.manage", "files.upload"],
   },
   {
     key: "RESERVAS",

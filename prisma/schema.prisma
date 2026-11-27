@@ -81,6 +81,7 @@ model Activity {
   cashMovements CashMovement[]
   scopedUsers   User[]          @relation("UserActivityScope")
   budgets       Budget[]
+  clubEvents    ClubEvent[]
 }
 
 // ───────────────────────── Personal (profesores, instructores, guías) ─────────────────────────
@@ -159,6 +160,7 @@ model Member {
   loans              InventoryLoan[]
   cashMovements      CashMovement[]
   mooringAssignments MooringAssignment[]
+  eventSignups       EventSignup[]
 }
 
 // ───────────────────────── Grupos / clases y horarios ─────────────────────────
@@ -277,10 +279,11 @@ model Facility {
   lng           Float?
   mapPoints     MapPoint[]
 
-  units     Unit[]
-  rates     Rate[]
-  bookings  Booking[]
-  blackouts Blackout[]
+  units      Unit[]
+  rates      Rate[]
+  bookings   Booking[]
+  blackouts  Blackout[]
+  clubEvents ClubEvent[]
 }
 
 // Unidad numerada (parcela de Barlovento, eventualmente habitación del refugio)
@@ -732,6 +735,10 @@ model ClubInfo {
   officeHours   String? // horarios de secretaría, una línea por renglón
   about         String? // reseña / historia
   statuteFileId String? // estatuto en PDF
+  /// Sistema del club donde se gestionan cuotas y pagos. El sistema NO maneja dinero de socios:
+  /// sólo enlaza y explica de dónde sale la información.
+  brioUrl       String?
+  brioNote      String?
   updatedAt     DateTime @updatedAt
 }
 
@@ -836,4 +843,101 @@ model MooringAssignment {
 
   @@index([unitId, season])
   @@index([season, status])
+}
+
+// ───────────────────────── Beneficios para socios ─────────────────────────
+
+/// Descuentos de comercios adheridos, como los que hoy muestra el sistema Brio.
+model Benefit {
+  id          String    @id @default(cuid())
+  business    String // comercio
+  title       String // "20% de descuento"
+  description String?
+  category    String? // Gastronomía, Deportes, Salud…
+  howTo       String? // cómo se usa el beneficio
+  address     String?
+  phone       String?
+  whatsapp    String?
+  instagram   String?
+  website     String?
+  imageFileId String?
+  validFrom   DateTime?
+  validUntil  DateTime?
+  featured    Boolean   @default(false)
+  active      Boolean   @default(true)
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([active, featured])
+}
+
+// ───────────────────────── Eventos del club ─────────────────────────
+
+enum EventKind {
+  ASAMBLEA
+  EVENTO
+  COMPETENCIA
+  JORNADA_TRABAJO
+  CAPACITACION
+  OTRO
+}
+
+/// Asambleas, fiestas, competencias y jornadas de trabajo, con convocatoria de voluntarios.
+model ClubEvent {
+  id          String    @id @default(cuid())
+  title       String
+  kind        EventKind @default(EVENTO)
+  summary     String? // bajada corta para la tarjeta
+  description String?
+  startAt     DateTime
+  endAt       DateTime?
+  location    String?
+  activityId  String?
+  activity    Activity? @relation(fields: [activityId], references: [id])
+  imageFileId String?
+
+  // Convocatoria: "necesitamos tu ayuda, sumate"
+  needsVolunteers  Boolean  @default(false)
+  volunteersNeeded Int?
+  volunteerCall    String? // qué hace falta (parrilleros, armado, difusión…)
+  volunteerRoles   String[] // opciones para elegir al anotarse
+
+  /// Instalación vinculada, para que el socio pueda reservar desde el evento
+  facilityId String?
+  facility   Facility? @relation(fields: [facilityId], references: [id])
+  linkUrl    String?
+
+  published   Boolean  @default(false)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  signups EventSignup[]
+
+  @@index([published, startAt])
+}
+
+enum SignupStatus {
+  ANOTADO
+  CONFIRMADO
+  CANCELADO
+}
+
+/// Socio (o tercero) que se ofrece a ayudar en un evento.
+model EventSignup {
+  id        String       @id @default(cuid())
+  eventId   String
+  event     ClubEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  memberId  String?
+  member    Member?      @relation(fields: [memberId], references: [id])
+  name      String
+  phone     String?
+  role      String? // en qué puede ayudar
+  note      String?
+  status    SignupStatus @default(ANOTADO)
+  createdAt DateTime     @default(now())
+
+  @@unique([eventId, memberId])
+  @@index([eventId, status])
 }

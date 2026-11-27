@@ -9,7 +9,7 @@ import { assertFileAccess } from "@/lib/file-access";
 export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) {
   const f = await db.fileObject.findUnique({ where: { id: (await ctx.params).id } });
   if (!f) return new NextResponse("No encontrado", { status: 404 });
-  const publicImage = f.entity === "Facility" && f.contentType.startsWith("image/");
+  const publicImage = ["Facility", "Club", "Benefit", "ClubEvent"].includes(f.entity) && f.contentType.startsWith("image/");
   if (!publicImage) {
     const u = await getCurrentUser();
     if (!u) return new NextResponse("No autenticado", { status: 401 });

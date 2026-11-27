@@ -35,6 +35,9 @@ export default async function MemberHome() {
         <Link href="/socios/reservas/nueva" className="card hover:border-brand"><h2 className="h2">Refugios</h2><p className="text-sm text-muted">Dormilón y Yeti: reservá con tarifa de socio para vos y tu grupo familiar.</p></Link>
         <Link href="/socios/barlovento" className="card hover:border-brand"><h2 className="h2">Barlovento</h2><p className="text-sm text-muted">Elegí tu parcela con parrilla en el mapa.</p></Link>
         <Link href="/socios/rampa" className="card hover:border-brand"><h2 className="h2">Rampa náutica</h2><p className="text-sm text-muted">Pedí turno de botado o varado.</p></Link>
+        <Link href="/socios/beneficios" className="card hover:border-brand"><h2 className="h2">Beneficios socio CAVLA</h2><p className="text-sm text-muted">Descuentos en comercios adheridos.</p></Link>
+        <Link href="/socios/eventos" className="card hover:border-brand"><h2 className="h2">Próximos eventos</h2><p className="text-sm text-muted">Necesitamos tu ayuda. ¡Sumate!</p></Link>
+        <Link href="/socios/pagos" className="card hover:border-brand"><h2 className="h2">Cuotas y pagos</h2><p className="text-sm text-muted">Tu estado de cuenta, en el sistema Brio.</p></Link>
         <Link href="/socios/club" className="card hover:border-brand"><h2 className="h2">El club</h2><p className="text-sm text-muted">Estatuto, contacto, horarios e historia.</p></Link>
         <Link href="/socios/reservas" className="card hover:border-brand"><h2 className="h2">Mis reservas</h2><p className="text-sm text-muted">Estado, pagos y código del refugio.</p></Link>
       </div>

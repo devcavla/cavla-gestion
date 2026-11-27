@@ -228,6 +228,15 @@ async function main() {
       volunteerRoles: ["Parrilla", "Atención al público", "Armado y desarme", "Compras y logística"],
     } });
     await db.clubEvent.create({ data: {
+      title: "Jornada de mantenimiento del HARLEY", kind: "JORNADA_TRABAJO", published: true,
+      summary: "Ponemos a punto el Harley, el micro del club que nos lleva a todos lados.",
+      description: "Service general, limpieza a fondo, revisión de butacas y chapa y pintura de lo que haga falta. Es el micro que usan las escuelas de ski, la colonia y las salidas de andinismo: mantenerlo al día nos sirve a todos.",
+      startAt: at(9, 9), endAt: at(9, 17), location: "Sede Centro · Las Frutillas 47",
+      needsVolunteers: true, volunteersNeeded: 10,
+      volunteerCall: "Buscamos gente con maña para la mecánica, y manos para la limpieza y la pintura. Traé ropa que puedas ensuciar.",
+      volunteerRoles: ["Mecánica", "Limpieza interior", "Chapa y pintura", "Tapicería y butacas", "Compra de repuestos"],
+    } });
+    await db.clubEvent.create({ data: {
       title: "Asamblea General Ordinaria", kind: "ASAMBLEA", published: true,
       summary: "Memoria y balance del ejercicio, y elección de la comisión directiva.",
       description: "Se trata la memoria y el balance, y se renuevan los cargos de la comisión directiva. Participan los socios con la cuota al día.",

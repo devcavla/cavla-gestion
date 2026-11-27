@@ -10,7 +10,13 @@ export async function canAccessStaff(u: CurrentUser, staffId: string) {
   return (await db.staffActivity.count({ where: { staffId, activityId: { in: scope } } })) > 0;
 }
 
-export function assertActivityInScope(u: CurrentUser, activityId: string) {
+export function assertActivityInScope(u: CurrentUser, activityId: string | null) {
   const scope = scopedActivityIds(u);
-  if (scope && !scope.includes(activityId)) throw new Error("No autorizado");
+  if (scope && (!activityId || !scope.includes(activityId))) throw new Error("No autorizado");
+}
+
+/** Instalaciones visibles para el usuario (según alcance) */
+export function facilityScopeWhere(u: CurrentUser) {
+  const scope = scopedActivityIds(u);
+  return scope ? { activityId: { in: scope } } : {};
 }

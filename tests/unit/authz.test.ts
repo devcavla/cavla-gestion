@@ -14,7 +14,7 @@ vi.mock("@/lib/s3", () => ({ putObject: vi.fn(async () => "k"), deleteObject: vi
 
 const db = vi.hoisted(() => {
   const m = () => ({ findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), upsert: vi.fn(), delete: vi.fn(), updateMany: vi.fn() });
-  return { user: m(), role: m(), activity: m(), staff: m(), staffActivity: m(), member: m(), activityGroup: m(), scheduleSlot: m(), enrollment: m(), fileObject: m(), auditLog: m() };
+  return { user: m(), role: m(), activity: m(), staff: m(), staffActivity: m(), member: m(), activityGroup: m(), scheduleSlot: m(), enrollment: m(), fileObject: m(), auditLog: m(), booking: m(), payment: m(), guest: m(), facility: m(), unit: m(), inventoryItem: m(), inventoryLoan: m(), inventoryMovement: m(), classSession: m(), attendance: m(), $transaction: vi.fn() };
 });
 vi.mock("@/lib/db", () => ({ db }));
 
@@ -25,6 +25,9 @@ const { enroll, addSlot } = await import("@/server/schedules");
 const { loginAction } = await import("@/server/auth-actions");
 const { saveRole } = await import("@/server/users");
 const { saveActivity } = await import("@/server/activities");
+const bk = await import("@/server/bookings");
+const inv = await import("@/server/inventory");
+const att = await import("@/server/attendance");
 
 async function loginAs(user: ReturnType<typeof makeUser>) {
   ctx.token = await tokenFor(user.id, user.sessionVersion);
@@ -343,5 +346,105 @@ describe("BFLA: áreas", () => {
   it("con alcance no puede crear áreas nuevas", async () => {
     await loginAs(scoped);
     expect((await saveActivity(null, undefined, fd({ name: "X", color: "#000000", slug: "x" })))?.error).toMatch(/permiso/);
+  });
+});
+
+// ─────────── Reservas, inventario y asistencia ───────────
+
+describe("Reservas: acceso del titular y del staff", () => {
+  it("con un token incorrecto no se puede subir comprobante ni cancelar (IDOR por código)", async () => {
+    db.booking.findUnique.mockResolvedValue({ id: "b1", code: "DOR-AAAA", accessTokenHash: "a".repeat(64), memberId: null, status: "PENDING_PAYMENT", facility: { settings: null } });
+    expect((await bk.customerCancel("DOR-AAAA", "token-adivinado", undefined))?.error).toMatch(/permiso/);
+    expect((await bk.customerUpload("DOR-AAAA", null, "pago", undefined, fd({ file: new File(["%PDF-1.4"], "c.pdf") })))?.error).toMatch(/permiso/);
+    expect(db.booking.update).not.toHaveBeenCalled();
+  });
+  it("un socio no puede operar la reserva de otro socio", async () => {
+    await loginAs(makeUser({ roleKey: "SOCIO", permissions: [], memberId: "m-yo" }));
+    db.booking.findUnique.mockResolvedValue({ id: "b2", code: "DOR-BBBB", accessTokenHash: null, memberId: "m-otro", status: "CONFIRMED", facility: { settings: null } });
+    expect((await bk.customerCancel("DOR-BBBB", null, undefined))?.error).toMatch(/permiso/);
+  });
+  it("Reservas (alcance refugio) no puede aprobar pagos de otra área", async () => {
+    await loginAs(makeUser({ roleKey: "RESERVAS", permissions: ["bookings.read", "bookings.manage", "payments.manage"], scopes: ["refugio"] }));
+    db.payment.findUniqueOrThrow.mockResolvedValue({ id: "p1", bookingId: "b9", amount: 1000 });
+    db.booking.findUniqueOrThrow.mockResolvedValue({ id: "b9", facility: { activityId: "nautica" } });
+    expect((await bk.approvePayment("p1", undefined))?.error).toMatch(/permiso/);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+  it("un PROFESOR no puede tocar reservas", async () => {
+    await loginAs(makeUser({ roleKey: "PROFESOR", permissions: ["schedules.read", "attendance.take", "inventory.read"] }));
+    expect((await bk.releaseCode("b1", undefined))?.error).toMatch(/permiso/);
+  });
+  it("no se libera el código sin trekking validado", async () => {
+    await loginAs(makeUser());
+    db.booking.findUniqueOrThrow.mockResolvedValue({ id: "b1", status: "CONFIRMED", trekkingOk: false, facility: { activityId: "refugio", accessCode: "1234" } });
+    expect((await bk.releaseCode("b1", undefined))?.error).toMatch(/trekking/);
+    expect(db.booking.update).not.toHaveBeenCalled();
+  });
+  it("no se libera el código si la reserva no está paga", async () => {
+    await loginAs(makeUser());
+    db.booking.findUniqueOrThrow.mockResolvedValue({ id: "b1", status: "PENDING_PAYMENT", trekkingOk: true, facility: { activityId: "refugio", accessCode: "1234" } });
+    expect((await bk.releaseCode("b1", undefined))?.error).toMatch(/confirmada/);
+  });
+  it("transición de estado inválida (finalizada → check-in) rechazada", async () => {
+    await loginAs(makeUser());
+    db.booking.findUniqueOrThrow.mockResolvedValue({ id: "b1", status: "COMPLETED", facility: { activityId: "refugio" } });
+    expect((await bk.changeStatus("b1", "CHECKED_IN", undefined, fd({})))?.error).toMatch(/No se puede/);
+  });
+  it("un socio no puede asignar una parcela a nombre de otro socio", async () => {
+    await loginAs(makeUser({ roleKey: "SOCIO", permissions: [], memberId: "m-yo" }));
+    db.unit.findUniqueOrThrow.mockResolvedValue({ id: "u1", facility: { activityId: "barlovento" } });
+    const r = await bk.assignParcel(undefined, fd({ unitId: "u1", date: "2026-12-20", people: "4", memberNumber: "1005" }));
+    expect(r?.error).toMatch(/permiso/);
+  });
+});
+
+describe("Inventario", () => {
+  const coord = makeUser({ roleKey: "COORDINADOR", permissions: ["inventory.read", "inventory.manage"], scopes: ["esqui"] });
+  it("un coordinador de ski no mueve stock de náutica", async () => {
+    await loginAs(coord);
+    db.inventoryItem.findUniqueOrThrow.mockResolvedValue({ id: "i1", activityId: "nautica" });
+    expect((await inv.moveStock("i1", undefined, fd({ type: "ALTA", quantity: "2" })))?.error).toMatch(/permiso/);
+  });
+  it("PROFESOR (sólo lectura) no puede prestar equipo", async () => {
+    await loginAs(makeUser({ roleKey: "PROFESOR", permissions: ["inventory.read"] }));
+    expect((await inv.lendItem("i1", undefined, fd({ quantity: "1", borrowerName: "X" })))?.error).toMatch(/permiso/);
+  });
+  it("una baja exige motivo", async () => {
+    await loginAs(coord);
+    db.inventoryItem.findUniqueOrThrow.mockResolvedValue({ id: "i1", activityId: "esqui" });
+    expect((await inv.moveStock("i1", undefined, fd({ type: "BAJA", quantity: "1" })))?.error).toMatch(/motivo/);
+  });
+  it("no se presta un ítem que no es prestable", async () => {
+    await loginAs(coord);
+    db.inventoryItem.findUniqueOrThrow.mockResolvedValue({ id: "i1", activityId: "esqui", loanable: false });
+    expect((await inv.lendItem("i1", undefined, fd({ quantity: "1", borrowerName: "X" })))?.error).toMatch(/no se presta/);
+  });
+});
+
+describe("Asistencia", () => {
+  const prof = makeUser({ roleKey: "PROFESOR", permissions: ["schedules.read", "attendance.take"], scopes: ["esqui"] });
+  it("un profesor de ski no toma asistencia en náutica", async () => {
+    await loginAs(prof);
+    db.activityGroup.findUniqueOrThrow.mockResolvedValue({ id: "g1", activityId: "nautica", activity: { tracksAttendance: true }, enrollments: [] });
+    expect((await att.saveAttendance("g1", undefined, fd({ date: "2026-11-20" })))?.error).toMatch(/permiso/);
+  });
+  it("no se toma asistencia a futuro", async () => {
+    await loginAs(prof);
+    db.activityGroup.findUniqueOrThrow.mockResolvedValue({ id: "g1", activityId: "esqui", activity: { tracksAttendance: true }, enrollments: [] });
+    expect((await att.saveAttendance("g1", undefined, fd({ date: "2099-01-01" })))?.error).toMatch(/futuro/);
+  });
+  it("sólo registra a los inscriptos (ignora memberIds inyectados)", async () => {
+    await loginAs(prof);
+    db.activityGroup.findUniqueOrThrow.mockResolvedValue({ id: "g1", activityId: "esqui", activity: { tracksAttendance: true }, enrollments: [{ memberId: "m1" }] });
+    const tx = { classSession: { upsert: vi.fn().mockResolvedValue({ id: "s1" }) }, attendance: { upsert: vi.fn() } };
+    db.$transaction.mockImplementation(async (fn: (t: typeof tx) => unknown) => fn(tx));
+    await att.saveAttendance("g1", undefined, fd({ date: "2026-11-20", st_m1: "PRESENTE", st_intruso: "PRESENTE" }));
+    expect(tx.attendance.upsert).toHaveBeenCalledTimes(1);
+    expect(tx.attendance.upsert.mock.calls[0][0].create.memberId).toBe("m1");
+  });
+  it("no se toma asistencia en áreas que no la llevan (refugio)", async () => {
+    await loginAs(makeUser());
+    db.activityGroup.findUniqueOrThrow.mockResolvedValue({ id: "g1", activityId: "refugio", activity: { tracksAttendance: false }, enrollments: [] });
+    expect((await att.saveAttendance("g1", undefined, fd({ date: "2026-11-20" })))?.error).toMatch(/no lleva/);
   });
 });

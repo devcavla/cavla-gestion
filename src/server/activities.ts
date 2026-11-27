@@ -13,12 +13,13 @@ const schema = z.object({
   description: optStr,
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   active: checkbox,
+  tracksAttendance: checkbox,
 });
 
 export async function saveActivity(id: string | null, _: ActionState, fd: FormData) {
   return run(async () => {
     const u = await requirePermission("activities.manage");
-    const d = schema.parse({ name: fd.get("name"), description: fd.get("description"), color: fd.get("color"), active: fd.get("active") });
+    const d = schema.parse({ name: fd.get("name"), description: fd.get("description"), color: fd.get("color"), active: fd.get("active"), tracksAttendance: fd.get("tracksAttendance") });
     const data = { ...d, staffLevels: lines(fd.get("staffLevels")), studentLevels: lines(fd.get("studentLevels")) };
     if (id) {
       assertActivityInScope(u, id);

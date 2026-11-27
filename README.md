@@ -2,14 +2,18 @@
 
 Backoffice / ERP del **Club Andino Villa La Angostura**. Centraliza:
 
-- áreas y actividades;
+- áreas;
 - profesores, con su ficha por área;
 - socios;
-- grupos y horarios;
+- grupos y horarios, con **asistencia**;
+- **inventario por área**;
+- **reservas del Refugio Dormilón**;
+- **parcelas de Barlovento**, sobre un mapa;
+- pagos (manuales y, más adelante, Mercado Pago);
 - documentación (en S3);
 - usuarios con roles y permisos.
 
-Las reservas del **Refugio Dormilón** y de **Barlovento**, con pagos, llegan en la Fase 2.
+Áreas: **Sede Centro** (Funcional, Stretching, Acrobungee, Escalada deportiva y Parkour) · Andinismo · Barlovento · Colonia Verano · Colonia Invierno · Náutica · Dormilón · Escuela de Ski/Snowboard · Refugio Yeti.
 
 ---
 
@@ -156,41 +160,96 @@ docker compose --profile app down -v  # apaga y BORRA los datos (DB y archivos)
 
 Los usuarios se gestionan en **Backoffice → Usuarios y roles**. Ahí mismo se pueden crear roles nuevos y editar sus permisos.
 
-| Rol (seed) | Para quién | Permisos |
+| Rol | Para quién | Qué ve / qué hace |
 |---|---|---|
-| **Administrador** | Comisión directiva / sistemas | Todo (`*`). No se puede editar |
-| **Coordinador de área** | Coordinador de ski, de náutica, etc. | Profesores, grupos y horarios; lectura de socios; subir archivos |
-| **Administración / Secretaría** | Secretaría | Socios (incluida su **documentación sensible**: DNI, apto médico), reservas, pagos; lectura de profesores y horarios |
-| **Portería** | Portería de Barlovento y refugio | Reservas, check-in, cobros; lectura de socios |
-| **Socio** | Socios del club | Sólo el portal del socio (`/socios`) |
+| **Administrador** | Comisión directiva / sistemas | Todo |
+| **Coordinador de área** | Coordinador de ski, náutica, etc. | Profesores, grupos, horarios, asistencia e inventario **de sus áreas** |
+| **Profesor / Instructor** | Profesores | Sus grupos y horarios, **tomar asistencia** desde el celular, consultar el inventario de su área |
+| **Administración / Secretaría** | Secretaría | Socios (incluida su documentación sensible), reservas, pagos; lectura de profesores, horarios e inventario |
+| **Gestión de reservas** | Encargado/a de reservas | Bandeja de reservas: validar comprobantes y trekking, liberar el código del candado, check-in, parcelas de Barlovento |
+| **Portería** | Portería de Barlovento | Asignar y cobrar parcelas, check-in, consultar el inventario |
+| **Socio** | Socios | Portal: sus actividades y asistencia, reservar el Dormilón y una parcela de Barlovento, ver sus reservas |
 
-**Alcance por área:** a cualquier usuario se le pueden marcar una o más áreas. Si tiene áreas marcadas, **sólo ve y edita esas**. Por ejemplo, un coordinador con alcance "Esquí" ve los profesores, grupos y horarios de ski, y nada de náutica. Si no tiene áreas marcadas, ve todas.
+### Usuarios de ejemplo (`pnpm db:seed:demo`)
 
-**Usuario socio:** se crea con el rol *Socio* y se vincula a un nº de socio existente. Con eso entra a `/socios`, donde ve sus actividades y horarios.
+Contraseña de todos: `DemoCavla2026!`, o la que definas en `SEED_DEMO_PASSWORD`.
 
-**Nadie puede otorgar más de lo que tiene.** Un usuario que gestiona usuarios pero no es Administrador:
-- no puede asignar el rol Administrador;
-- no puede asignar un rol con permisos que él no tiene;
-- no puede editar ni resetear la contraseña de un usuario con más privilegios;
-- no puede crear roles por encima de los suyos.
+| Email | Rol | Alcance |
+|---|---|---|
+| `reservas@cavla.com.ar` | Gestión de reservas | Dormilón + Barlovento |
+| `coord.ski@cavla.com.ar` | Coordinador | Escuela de Ski/Snowboard |
+| `profesor@cavla.com.ar` | Profesor | Escuela de Ski/Snowboard |
+| `secretaria@cavla.com.ar` | Secretaría | Todas |
+| `porteria@cavla.com.ar` | Portería | Barlovento |
+| `socio@cavla.com.ar` | Socio (#1001, con grupo familiar) | Portal del socio |
 
-Si además tiene alcance por área, sólo puede asignar sus propias áreas.
+**Alcance por área:** a cualquier usuario se le pueden marcar una o más áreas. Si tiene áreas marcadas, **sólo ve y edita esas**.
 
-**Profesores sin área:** un profesor que no está asignado a ningún área sólo lo ve un usuario sin alcance (por ejemplo, el Admin). Por eso, cuando un coordinador da de alta un profesor, tiene que elegir en el mismo paso un área de su alcance.
+**Nadie puede otorgar más de lo que tiene:** no se puede asignar el rol Admin ni un rol con permisos que uno no tiene, ni editar a usuarios con más privilegios.
 
-Cuando se desactiva un usuario, se le cambia el rol o la contraseña, o se editan los permisos de su rol, **se cierran sus sesiones abiertas** en el momento.
+Cuando se desactiva un usuario, se le cambia el rol o la contraseña, o se editan los permisos de su rol, **se cierran sus sesiones abiertas**.
 
 ## Módulos
 
 | Módulo | Ruta | Contenido |
 |---|---|---|
-| Inicio | `/admin` | Indicadores y **vencimientos próximos** de certificaciones y seguros de profesores (45 días) |
-| Áreas | `/admin/actividades` | Esquí, Náutica, Andinismo, Escalada, Funcional, Parkour, Colonia, Refugio y Barlovento. Cada área define sus **niveles de profesor** (p. ej. AADIDES 1/2/3) y sus **niveles de alumno** |
-| Profesores | `/admin/profesores` | Ficha única por persona, más **una ficha por área**: rol, nivel, certificación, vencimientos, valor hora y antigüedad. Horarios asignados y documentación (certificados, seguro, apto médico). Filtros por área y nivel |
-| Socios | `/admin/socios` | Nº de socio, DNI, categoría, estado (activo / moroso / suspendido / baja), grupo familiar (titular y adherentes), actividades y documentación |
-| Grupos y horarios | `/admin/horarios` | **Grilla semanal** por área, grupos con nivel, edades, cupo y "sólo socios", horarios con lugar y profesor (avisa si un profesor queda superpuesto) e inscripción de socios |
-| Auditoría | `/admin/auditoria` | Registro de quién hizo qué y cuándo, con la IP |
-| Portal del socio | `/socios` | Datos del socio, sus actividades y horarios, y cambio de contraseña |
+| Inicio | `/admin` | Indicadores y alertas según el rol: comprobantes a validar, stock bajo, préstamos vencidos, certificaciones por vencer |
+| Áreas | `/admin/actividades` | Niveles de profesor y alumno por área, y el switch "lleva asistencia" |
+| Profesores | `/admin/profesores` | Ficha única por persona, **una ficha por área** (nivel, certificación, vencimientos) y documentos |
+| Socios | `/admin/socios` | Padrón, estado, grupo familiar, actividades y documentación |
+| Grupos y asistencia | `/admin/horarios` | Grilla semanal y grupos. **Tomar asistencia** (P/T/A/J, pensado para el celular) con historial y % por socio |
+| **Reservas** | `/admin/reservas` | Bandeja "Para hacer", ocupación, lista y ficha de cada reserva. Barlovento, mapa, configuración y manual (*¿Cómo funciona?*) |
+| **Inventario** | `/admin/inventario` | Ítems por área: stock en depósito, alertas de stock bajo, movimientos (alta / baja / ajuste), **préstamos** con vencimiento, facturas y fotos |
+| Auditoría | `/admin/auditoria` | Quién hizo qué y cuándo |
+| Portal del socio | `/socios` | Actividades, asistencia, **reservar el Dormilón** (con su grupo familiar), **elegir una parcela en Barlovento**, mis reservas |
+| Reserva pública | `/reservas/dormilon` | Para no socios, sin cuenta. Seguimiento por link privado `/reservas/estado/<código>?t=…` |
+
+### Refugio Dormilón: el proceso
+
+Digitaliza el circuito actual (Google Form + WhatsApp + registro de trekking + código del candado):
+
+1. **Reserva.** El titular elige la fecha (sólo las habilitadas), carga la **nómina con DNI** y acepta el reglamento. Queda registrada la versión del reglamento, la fecha y la IP.
+2. **Precio.** Lo calcula el servidor. Los **socios CAVLA se detectan por DNI** contra el padrón de socios activos, y no alcanza con tildar "soy socio". Los socios **CAB** pagan tarifa de socio, pero la reserva queda *a verificar*. Los menores de 10 años no pagan.
+3. **Retención.** Se retiene el lugar sin pago durante 24 h, y nunca después del horario de corte. Si vence, se libera solo.
+4. **Pago.** Por transferencia: el titular sube el comprobante y el staff lo **aprueba**. También se puede **Registrar pago** a mano. Con el total pago, la reserva pasa a **Confirmada**.
+5. **Registro de trekking (PNNH).** El titular sube el comprobante y el staff lo **valida**.
+6. **Código del candado.** Con el pago y el trekking validados, el staff **libera el código** y el titular lo ve en su reserva.
+7. **Check-in → Finalizada**, o No se presentó.
+
+Reglas cargadas, todas editables en *Reservas → Configuración*:
+- 15 lugares y 1 pernocte por grupo.
+- Tarifas: socio $15.000, no socio $45.000, menores de 10 sin cargo.
+- Se reserva hasta las **13 h del día hábil anterior** (con feriados configurables).
+- **El día 15 se habilita el mes siguiente.**
+- Hay un lock transaccional, así que **no puede haber sobreventa** aunque haya varias instancias. Lo prueba un test de integración: 10 reservas simultáneas para 15 lugares.
+
+### Barlovento
+
+- **13 parcelas numeradas** (de norte a sur), cada una con **parrilla opcional y paga**, ubicadas sobre la **imagen aérea**.
+- **Puntos de interés:** baños, cartelería, acceso, estacionamiento y agua.
+- **Ubicación GPS** con botón "Cómo llegar".
+- En *Reservas → Barlovento* se elige el día, se toca una parcela libre (verde) y se carga el **responsable** (nº de socio, o nombre, DNI y teléfono), el horario, la cantidad de personas y la parrilla.
+- **Planilla del día:** parcela, horario, responsable, DNI, personas, parrilla, cobro y estado.
+- No se puede asignar la misma parcela en horarios superpuestos.
+- Los socios eligen parcela desde su portal y ven sólo libre/ocupada, sin los nombres de otros socios.
+- La imagen se sube en *Reservas → Mapa de parcelas*, junto con los puntos de interés.
+
+### Pagos: Mercado Pago
+
+La integración está **preparada**: Checkout Pro, un webhook que valida la firma `x-signature`, consulta el pago a la API (no confía en el contenido del aviso) y es idempotente. Para activarla:
+
+```bash
+PAYMENT_PROVIDER="mercadopago"
+MERCADOPAGO_ACCESS_TOKEN="APP_USR-..."          # credenciales de producción del club
+MERCADOPAGO_WEBHOOK_SECRET="..."                # "clave secreta" de Webhooks en el panel de MP
+APP_URL="https://gestion.cavla.com.ar"          # pública, HTTPS: MP notifica a $APP_URL/api/payments/mercadopago
+```
+
+Mientras no esté activa, funciona el pago **manual** (transferencia con comprobante, o efectivo).
+
+### Tareas programadas
+
+`GET /api/cron/expire-holds` con `Authorization: Bearer $CRON_SECRET` libera las retenciones vencidas. Conviene llamarlo cada 10 minutos (EventBridge, cron o GitHub Actions). Igual, las reservas vencidas también se liberan solas cuando alguien consulta disponibilidad.
 
 ## Arquitectura y estructura del código
 
@@ -255,12 +314,18 @@ En AWS (App Runner, ECS o ALB), configurá el health check del contenedor contra
 pnpm test
 ```
 
-Los tests **no necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales. Hoy hay 90 tests:
+- **Unitarios** (`pnpm test`, 128 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
+- **Integración** (`pnpm test:int`, requiere `pnpm infra:up`). Corren contra Postgres real: concurrencia y sobreventa, DNI duplicado, precio de socio y superposición de parcelas.
+
+Archivos de tests:
 
 | Archivo | Qué cubre |
 |---|---|
 | `authz.test.ts` | Autorización de punta a punta: sin sesión → login; un socio no entra al backoffice; usuario desactivado o sesión revocada; rol sin permiso; **un coordinador de ski no puede tocar náutica**; niveles inválidos; archivos de otra área; HTML disfrazado de PDF; parámetros manipulados; no auto-desactivarse; revocación al cambiar el rol; cupo lleno; socio moroso; superposición de horarios; login (bloqueo tras 5 intentos, mensaje genérico, open redirect) |
 | `authz.test.ts` (regresiones de la auditoría) | Escalada de privilegios (asignarse Admin, resetear la clave de un admin, roles por encima de los propios), profesores huérfanos, documentación de socios, profesor de otra área en un horario, fuga del nombre de un grupo ajeno, áreas fuera del alcance |
+| `authz.test.ts` (reservas, inventario, asistencia) | Token de reserva incorrecto, un socio sobre la reserva de otro, Reservas fuera de su área, Profesor sin acceso a reservas, código del candado sin trekking o sin pago, transiciones inválidas, parcela a nombre de otro socio, inventario fuera del área, asistencia a futuro y con socios no inscriptos |
+| `booking-rules.test.ts` | Corte de las 13 h del día hábil anterior (con feriados), apertura el día 15, retención, socio por DNI (anti-fraude), CAB a verificar, cotización, visibilidad del código, superposición de horarios |
+| `mercadopago.test.ts` | Firma del webhook: válida, id alterado, sin secreto, otra clave |
 | `session.test.ts` | Tokens: válido, firmado con otra clave, vencido, `alg:none`, manipulado; alcance por área |
 | `sniff.test.ts` | Tipos de archivo permitidos y rechazados (HTML, SVG, ejecutables…) |
 | `health.test.ts` | `/api/health` y `/api/health/ready` (200/503, sin filtrar errores) |
@@ -355,7 +420,7 @@ Es un **monolito modular**: un módulo por área, sobre una sola app y una sola 
 ## Roadmap
 
 - [x] **Fase 1:** login, roles y permisos con alcance por área, áreas, profesores (fichas por área, vencimientos, documentos en S3), socios (CRM), grupos y horarios, auditoría, portal del socio básico, healthchecks y tests.
-- [ ] **Fase 2:** reservas del **Refugio Dormilón** (cupo de camas por noche, nómina de huéspedes) y de **Barlovento** (parcelas numeradas, parrillas, ingreso por persona, venta en portería), tarifas para socios y no socios, retención de cupo, pagos manuales y reservas desde el portal del socio.
-- [ ] **Fase 3:** Mercado Pago (Checkout Pro con webhook) y emails de confirmación.
+- [x] **Fase 2:** reservas del Dormilón (web pública + portal del socio + backoffice), Barlovento (13 parcelas con mapa, parrillas, responsable y cobro), pagos manuales, asistencia, inventario por área, reorganización de áreas (Sede Centro).
+- [ ] **Fase 3:** activar Mercado Pago (la integración ya está), emails y WhatsApp de confirmación, venta de **ingresos** en la portería de Barlovento, reservas del **Refugio Yeti** (mismo motor), usuario Profesor vinculado a su ficha (que vea sólo sus grupos).
 - [ ] **Fase 4:** cuotas sociales, reportes e importación de socios desde el sistema actual.
 - [ ] **Escalado:** Redis (rate limit por IP + caché), worker de tareas programadas, RDS Proxy, CI/CD.

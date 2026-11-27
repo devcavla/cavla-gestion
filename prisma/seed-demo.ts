@@ -1,5 +1,7 @@
 // Datos de EJEMPLO para ver la interfaz. No usar en producción.
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import { createHash, randomBytes } from "crypto";
 
 const db = new PrismaClient();
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -13,7 +15,7 @@ async function main() {
     { firstName: "Martín", lastName: "Quiroga", dni: "32444555", phone: "294 455-2222", area: "esqui", level: "AADIDES Nivel 1", certExp: "2027-06-30" },
     { firstName: "Sofía", lastName: "Paz", dni: "35666777", phone: "294 455-3333", area: "nautica", level: "Timonel", certExp: "2026-11-20" },
     { firstName: "Diego", lastName: "Andrade", dni: "28999000", phone: "294 455-4444", area: "andinismo", level: "Guía de montaña AAGM", certExp: "2027-03-01" },
-    { firstName: "Valentina", lastName: "Ruiz", dni: "38123456", phone: "294 455-5555", area: "escalada", level: "Instructor", certExp: "2027-09-01" },
+    { firstName: "Valentina", lastName: "Ruiz", dni: "38123456", phone: "294 455-5555", area: "sede-centro", level: "Instructor", certExp: "2027-09-01" },
   ];
   const staffIds: Record<string, string> = {};
   for (const s of staff) {
@@ -27,10 +29,10 @@ async function main() {
     });
     staffIds[s.dni] = row.id;
   }
-  // Lucía también da clases de escalada
+  // Lucía también da clases de escalada (Sede Centro)
   await db.staffActivity.upsert({
-    where: { staffId_activityId: { staffId: staffIds["30111222"], activityId: act.escalada.id } },
-    update: {}, create: { staffId: staffIds["30111222"], activityId: act.escalada.id, level: "Instructor" },
+    where: { staffId_activityId: { staffId: staffIds["30111222"], activityId: act["sede-centro"].id } },
+    update: {}, create: { staffId: staffIds["30111222"], activityId: act["sede-centro"].id, level: "Instructor" },
   });
 
   const names = [["Juan", "Pérez"], ["Ana", "Gómez"], ["Tomás", "López"], ["Mía", "Sosa"], ["Bruno", "Díaz"], ["Emma", "Torres"], ["Lucas", "Romero"], ["Olivia", "Álvarez"], ["Mateo", "Benítez"], ["Julia", "Castro"]];
@@ -45,7 +47,7 @@ async function main() {
   const groups = [
     { area: "esqui", name: "Ski Infantil Iniciantes", level: "Iniciante", ageMin: 4, ageMax: 8, cap: 12, staff: "32444555", slots: [[6, "09:30", "12:30", "Cerro Bayo"], [0, "09:30", "12:30", "Cerro Bayo"]] },
     { area: "esqui", name: "Ski Competencia", level: "Competencia", ageMin: 10, ageMax: 16, cap: 10, staff: "30111222", slots: [[6, "13:30", "16:30", "Cerro Bayo"], [3, "14:00", "17:00", "Cerro Bayo"]] },
-    { area: "escalada", name: "Escalada Juveniles", level: "Juveniles", ageMin: 12, ageMax: 17, cap: 15, staff: "38123456", slots: [[2, "18:00", "19:30", "SUM"], [4, "18:00", "19:30", "SUM"]] },
+    { area: "sede-centro", name: "Escalada Juveniles", level: "Juveniles", ageMin: 12, ageMax: 17, cap: 15, staff: "38123456", slots: [[2, "18:00", "19:30", "SUM"], [4, "18:00", "19:30", "SUM"]] },
     { area: "nautica", name: "Náutica Iniciación", level: "Iniciación", ageMin: 8, ageMax: 14, cap: 8, staff: "35666777", slots: [[1, "10:00", "12:00", "Muelle"]] },
   ];
   for (const g of groups) {
@@ -59,7 +61,116 @@ async function main() {
     const ms = await db.member.findMany({ where: { status: "ACTIVO" }, take: 4, skip: groups.indexOf(g) });
     for (const m of ms) await db.enrollment.create({ data: { groupId: grp.id, memberId: m.id } });
   }
-  console.log("Datos de ejemplo cargados.");
+  // ───── Usuarios de ejemplo por rol ─────
+  const pw = process.env.SEED_DEMO_PASSWORD ?? "DemoCavla2026!";
+  const hash = await bcrypt.hash(pw, 12);
+  const role = async (key: string) => (await db.role.findUniqueOrThrow({ where: { key } })).id;
+  const socio = await db.member.findUniqueOrThrow({ where: { number: 1001 } });
+  // Grupo familiar del socio de ejemplo
+  await db.member.updateMany({ where: { number: { in: [1007, 1008] } }, data: { holderId: socio.id } });
+  const demoUsers = [
+    { email: "reservas@cavla.com.ar", name: "Laura Reservas", role: "RESERVAS", scopes: ["dormilon", "barlovento"] },
+    { email: "coord.ski@cavla.com.ar", name: "Pablo Coordinador Ski", role: "COORDINADOR", scopes: ["esqui"] },
+    { email: "profesor@cavla.com.ar", name: "Martín Quiroga", role: "PROFESOR", scopes: ["esqui"] },
+    { email: "secretaria@cavla.com.ar", name: "Carla Secretaría", role: "ADMINISTRATIVO", scopes: [] },
+    { email: "porteria@cavla.com.ar", name: "Jorge Portería", role: "PORTERIA", scopes: ["barlovento"] },
+    { email: "socio@cavla.com.ar", name: "Juan Pérez", role: "SOCIO", scopes: [], memberId: socio.id },
+  ];
+  for (const du of demoUsers) {
+    await db.user.upsert({
+      where: { email: du.email },
+      update: {},
+      create: {
+        email: du.email, name: du.name, roleId: await role(du.role), passwordHash: hash, memberId: du.memberId ?? null,
+        activityScopes: { connect: du.scopes.map((slug) => ({ id: act[slug].id })) },
+      },
+    });
+  }
+
+  // ───── Reservas de ejemplo ─────
+  const dorm = await db.facility.findUniqueOrThrow({ where: { slug: "dormilon" } });
+  const barlo = await db.facility.findUniqueOrThrow({ where: { slug: "barlovento" }, include: { units: { orderBy: { number: "asc" } } } });
+  const today = new Date(new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10) + "T00:00:00Z");
+  const day = (n: number) => new Date(today.getTime() + n * 86400000);
+  const tok = () => createHash("sha256").update(randomBytes(24).toString("base64url")).digest("hex");
+  if ((await db.booking.count()) === 0) {
+    // 1) No socio: pendiente con comprobante subido (para validar)
+    const b1 = await db.booking.create({ data: {
+      code: "DOR-DEMO01", facilityId: dorm.id, checkIn: day(9), checkOut: day(10), status: "PENDING_PAYMENT", channel: "WEB_PUBLICA", holdExpiresAt: new Date(Date.now() + 20 * 3600000),
+      contactName: "Carolina Méndez", contactPhone: "11 5555-1234", contactEmail: "caro@ejemplo.com", contactDni: "33111222", adultsNonMember: 3, minorsNonMember: 1, total: 135000,
+      accessTokenHash: tok(), rulesAcceptedAt: new Date(), rulesVersion: 1, rulesAcceptIp: "190.0.0.10",
+      lines: { create: [{ description: "No socio × 1 noche", quantity: 3, unitPrice: 45000, subtotal: 135000 }, { description: "Menor × 1 noche", quantity: 1, unitPrice: 0, subtotal: 0 }] },
+      guests: { create: [{ fullName: "Carolina Méndez", dni: "33111222" }, { fullName: "Pedro Méndez", dni: "32999888" }, { fullName: "Lucía Ramos", dni: "35444333" }, { fullName: "Tomi Méndez", dni: "55666777", isMinor: true }] },
+    } });
+    await db.payment.create({ data: { bookingId: b1.id, provider: "manual", method: "TRANSFERENCIA", status: "PENDING", amount: 135000 } });
+    // 2) Socio: confirmada, falta trekking
+    await db.booking.create({ data: {
+      code: "DOR-DEMO02", facilityId: dorm.id, checkIn: day(2), checkOut: day(3), status: "CONFIRMED", channel: "PORTAL_SOCIO", memberId: socio.id,
+      contactName: "Juan Pérez", contactPhone: "294 455-0001", contactDni: socio.dni, adultsMember: 2, total: 30000, paid: 30000, accessTokenHash: tok(), rulesAcceptedAt: new Date(), rulesVersion: 1,
+      lines: { create: [{ description: "Socio (CAVLA/CAB) × 1 noche", quantity: 2, unitPrice: 15000, subtotal: 30000 }] },
+      guests: { create: [{ fullName: "Juan Pérez", dni: socio.dni, isMember: true, affiliation: "CAVLA", memberId: socio.id, verified: true }, { fullName: "Tomás López", dni: "40000002", isMember: true, affiliation: "CAVLA", verified: true }] },
+      payments: { create: { provider: "manual", method: "TRANSFERENCIA", status: "APPROVED", amount: 30000 } },
+    } });
+    // 3) Socio CAB a verificar
+    await db.booking.create({ data: {
+      code: "DOR-DEMO03", facilityId: dorm.id, checkIn: day(9), checkOut: day(10), status: "PENDING_PAYMENT", channel: "WEB_PUBLICA", holdExpiresAt: new Date(Date.now() + 22 * 3600000),
+      contactName: "Andrés Villalba (CAB)", contactPhone: "294 466-7788", contactDni: "29888777", adultsMember: 2, adultsNonMember: 1, total: 75000, needsReview: true, accessTokenHash: tok(), rulesAcceptedAt: new Date(), rulesVersion: 1,
+      lines: { create: [{ description: "Socio (CAVLA/CAB) × 1 noche", quantity: 2, unitPrice: 15000, subtotal: 30000 }, { description: "No socio × 1 noche", quantity: 1, unitPrice: 45000, subtotal: 45000 }] },
+      guests: { create: [{ fullName: "Andrés Villalba", dni: "29888777", isMember: true, affiliation: "CAB" }, { fullName: "Sol Villalba", dni: "31222333", isMember: true, affiliation: "CAB" }, { fullName: "Iván Torres", dni: "36777888" }] },
+    } });
+    // Barlovento hoy: 3 parcelas asignadas
+    const parcels: [number, string, string, number, boolean, number, boolean][] = [[2, "Ana Gómez", "40000001", 6, true, 15000, true], [5, "Lucas Romero", "40000006", 4, false, 10000, false], [9, "Familia Ortega", "30555444", 8, true, 38000, true]];
+    for (const [n, name, dniX, ppl, grill, total, paid] of parcels) {
+      const m = await db.member.findUnique({ where: { dni: dniX } });
+      await db.booking.create({ data: {
+        code: `BAR-DEMO${n}`, facilityId: barlo.id, unitId: barlo.units[n - 1].id, checkIn: today, checkOut: day(1), startTime: "11:00", endTime: "19:00",
+        status: paid ? "CONFIRMED" : "PENDING_PAYMENT", holdExpiresAt: paid ? null : new Date(Date.now() + 8 * 3600000), channel: "BACKOFFICE",
+        memberId: m?.id ?? null, contactName: name, contactDni: dniX, adultsMember: m ? ppl : 0, adultsNonMember: m ? 0 : ppl, useGrill: grill, total, paid: paid ? total : 0, accessTokenHash: tok(),
+        lines: { create: [{ description: `Parcela ${n}`, quantity: 1, unitPrice: total - (grill ? (m ? 5000 : 8000) : 0), subtotal: total - (grill ? (m ? 5000 : 8000) : 0) }, ...(grill ? [{ description: "Uso de parrilla", quantity: 1, unitPrice: m ? 5000 : 8000, subtotal: m ? 5000 : 8000 }] : [])] },
+      } });
+    }
+  }
+
+  // ───── Inventario de ejemplo ─────
+  if ((await db.inventoryItem.count()) === 0) {
+    const items: [string, string, string, number, number | null, string, boolean][] = [
+      ["esqui", "Esquí infantil 110 cm", "Equipamiento", 14, 10, "Depósito Cerro Bayo", true],
+      ["esqui", "Botas de esquí talle 30-34", "Equipamiento", 6, 8, "Depósito Cerro Bayo", true],
+      ["esqui", "Cascos", "Seguridad", 20, 12, "Depósito Cerro Bayo", true],
+      ["nautica", "Kayak doble", "Embarcaciones", 4, null, "Muelle", true],
+      ["nautica", "Chalecos salvavidas", "Seguridad", 18, 15, "Muelle", true],
+      ["barlovento", "Rejilla de parrilla", "Parrillas y fogones", 13, 13, "Galpón Barlovento", false],
+      ["barlovento", "Mesa de madera", "Mobiliario", 13, null, "Parcelas", false],
+      ["dormilon", "Colchón", "Mobiliario", 15, 15, "Refugio Dormilón", false],
+      ["dormilon", "Garrafa 10 kg", "Consumibles", 2, 2, "Refugio Dormilón", false],
+      ["sede-centro", "Arnés", "Seguridad", 10, 6, "SUM", true],
+    ];
+    for (const [slug, name, category, qty, min, location, loanable] of items) {
+      await db.inventoryItem.create({ data: { activityId: act[slug].id, name, category, quantity: qty, minQuantity: min, location, loanable, movements: { create: { type: "ALTA", delta: qty, reason: "Alta inicial" } } } });
+    }
+    const botas = await db.inventoryItem.findFirstOrThrow({ where: { name: { startsWith: "Botas" } } });
+    const ana = await db.member.findUniqueOrThrow({ where: { number: 1002 } });
+    await db.inventoryItem.update({ where: { id: botas.id }, data: { quantity: { decrement: 1 } } });
+    await db.inventoryLoan.create({ data: { itemId: botas.id, quantity: 1, memberId: ana.id, borrowerName: "Ana Gómez (#1002)", dueDate: day(-2) } });
+  }
+
+  // ───── Asistencia de ejemplo (últimas 4 clases de cada grupo) ─────
+  const grps = await db.activityGroup.findMany({ include: { slots: true, enrollments: true, activity: true } });
+  for (const g of grps.filter((x) => x.activity.tracksAttendance)) {
+    const dows = new Set(g.slots.map((s) => s.dayOfWeek));
+    let found = 0;
+    for (let i = 1; i < 30 && found < 4; i++) {
+      const d = day(-i);
+      if (!dows.has(d.getUTCDay())) continue;
+      found++;
+      const sess = await db.classSession.upsert({ where: { groupId_date: { groupId: g.id, date: d } }, update: {}, create: { groupId: g.id, date: d } });
+      for (const [k, e] of g.enrollments.entries()) {
+        const status = (k + i) % 5 === 0 ? "AUSENTE" : (k + i) % 7 === 0 ? "TARDE" : "PRESENTE";
+        await db.attendance.upsert({ where: { sessionId_memberId: { sessionId: sess.id, memberId: e.memberId } }, update: {}, create: { sessionId: sess.id, memberId: e.memberId, status } });
+      }
+    }
+  }
+  console.log(`Datos de ejemplo cargados. Usuarios demo con contraseña: ${process.env.SEED_DEMO_PASSWORD ? "(SEED_DEMO_PASSWORD)" : pw}`);
 }
 
 main().finally(() => db.$disconnect());

@@ -61,21 +61,23 @@ model AuditLog {
 // ───────────────────────── Áreas / actividades ─────────────────────────
 
 model Activity {
-  id            String   @id @default(cuid())
-  slug          String   @unique // esqui, nautica, andinismo, escalada, funcional, parkour, refugio, colonia, barlovento
-  name          String
-  description   String?
-  color         String   @default("#3050B0")
+  id               String   @id @default(cuid())
+  slug             String   @unique // esqui, nautica, andinismo, escalada, funcional, parkour, refugio, colonia, barlovento
+  name             String
+  description      String?
+  color            String   @default("#3050B0")
   // Niveles/certificaciones propios del área (ej. ski: "AADIDES Nivel 1", "Nivel 2", "Nivel 3")
-  staffLevels   String[]
+  staffLevels      String[]
   // Niveles de alumnos (ej. ski: "Iniciante", "Intermedio", "Avanzado", "Competencia")
-  studentLevels String[]
-  active        Boolean  @default(true)
-  createdAt     DateTime @default(now())
+  studentLevels    String[]
+  active           Boolean  @default(true)
+  tracksAttendance Boolean  @default(true) // si corresponde tomar presente
+  createdAt        DateTime @default(now())
 
   staff       StaffActivity[]
   groups      ActivityGroup[]
   facilities  Facility[]
+  inventory   InventoryItem[]
   scopedUsers User[]          @relation("UserActivityScope")
 }
 
@@ -150,6 +152,8 @@ model Member {
   user        User?
   enrollments Enrollment[]
   bookings    Booking[]
+  attendance  Attendance[]
+  loans       InventoryLoan[]
 }
 
 // ───────────────────────── Grupos / clases y horarios ─────────────────────────
@@ -169,6 +173,7 @@ model ActivityGroup {
 
   slots       ScheduleSlot[]
   enrollments Enrollment[]
+  sessions    ClassSession[]
 }
 
 model ScheduleSlot {
@@ -181,6 +186,40 @@ model ScheduleSlot {
   location  String? // SUM, Cerro Bayo, Muelle...
   staffId   String?
   staff     Staff?        @relation(fields: [staffId], references: [id])
+}
+
+// ───────────────────────── Presentismo ─────────────────────────
+
+model ClassSession {
+  id         String        @id @default(cuid())
+  groupId    String
+  group      ActivityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  date       DateTime // día de la clase (00:00 UTC)
+  notes      String?
+  takenById  String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  attendance Attendance[]
+
+  @@unique([groupId, date])
+}
+
+enum AttendanceStatus {
+  PRESENTE
+  AUSENTE
+  TARDE
+  JUSTIFICADO
+}
+
+model Attendance {
+  id        String           @id @default(cuid())
+  sessionId String
+  session   ClassSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member           @relation(fields: [memberId], references: [id])
+  status    AttendanceStatus
+
+  @@unique([sessionId, memberId])
 }
 
 model Enrollment {
@@ -213,6 +252,18 @@ model Facility {
   maxNights     Int? // LODGING
   publicBooking Boolean      @default(true) // visible para no socios
   active        Boolean      @default(true)
+  // Reglas de reserva (ver src/lib/booking/rules.ts): corte, apertura mensual, retención, edad menor
+  settings      Json?
+  rulesText     String? // reglamento que el titular acepta
+  rulesVersion  Int          @default(1)
+  infoText      String? // qué llevar, servicios, acceso
+  paymentInfo   String? // datos de transferencia (alias/CBU) visibles al reservar
+  accessCode    String? // código vigente del candado (sólo staff; se entrega por reserva)
+  mapFileId     String? // imagen aérea (FileObject) para ubicar las unidades
+  address       String?
+  lat           Float? // ubicación GPS (WGS84)
+  lng           Float?
+  mapPoints     MapPoint[]
 
   units     Unit[]
   rates     Rate[]
@@ -232,6 +283,9 @@ model Unit {
   membersOnly Boolean  @default(false)
   active      Boolean  @default(true)
   notes       String?
+  // Posición sobre la imagen aérea, en % (0–100) → independiente del tamaño de la imagen
+  mapX        Float?
+  mapY        Float?
 
   bookings Booking[]
 
@@ -323,12 +377,26 @@ model Booking {
   minorsNonMember Int     @default(0)
   useGrill        Boolean @default(false)
 
-  total       Decimal  @db.Decimal(12, 2)
-  paid        Decimal  @default(0) @db.Decimal(12, 2)
-  notes       String?
-  createdById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  total           Decimal   @db.Decimal(12, 2)
+  paid            Decimal   @default(0) @db.Decimal(12, 2)
+  notes           String?
+  // Acceso del titular sin cuenta: link con token (se guarda sólo el hash)
+  accessTokenHash String?
+  // Conformidad del reglamento (el titular es responsable ante inconvenientes)
+  rulesAcceptedAt DateTime?
+  rulesVersion    Int?
+  rulesAcceptIp   String?
+  needsReview     Boolean   @default(false) // ej. socios CAB a verificar
+  trekkingOk      Boolean   @default(false) // registro de trekking PNNH validado
+  codeReleasedAt  DateTime? // cuándo se entregó el código del candado
+  accessCode      String? // código entregado a esta reserva
+  cancelReason    String?
+  // DAY_USE (Barlovento): horario de uso de la parcela
+  startTime       String? // "HH:MM"
+  endTime         String?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   lines    BookingLine[]
   guests   Guest[]
@@ -350,13 +418,22 @@ model BookingLine {
 
 // Nómina de huéspedes (obligatoria en refugio por seguridad de montaña)
 model Guest {
-  id        String  @id @default(cuid())
-  bookingId String
-  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  fullName  String
-  dni       String?
-  isMember  Boolean @default(false)
-  isMinor   Boolean @default(false)
+  id          String      @id @default(cuid())
+  bookingId   String
+  booking     Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fullName    String
+  dni         String?
+  isMember    Boolean     @default(false) // tarifa de socio aplicada
+  isMinor     Boolean     @default(false)
+  affiliation Affiliation @default(NINGUNA)
+  memberId    String? // socio CAVLA verificado por DNI contra el padrón
+  verified    Boolean     @default(false) // CAVLA: automático; CAB: lo valida el staff
+}
+
+enum Affiliation {
+  CAVLA
+  CAB // Club Andino Bariloche: tarifa socio, requiere verificación manual
+  NINGUNA
 }
 
 enum PaymentStatus {
@@ -407,4 +484,103 @@ model FileObject {
   createdAt    DateTime @default(now())
 
   @@index([entity, entityId])
+}
+
+// ───────────────────────── Inventario por área ─────────────────────────
+
+enum ItemCondition {
+  NUEVO
+  BUENO
+  REGULAR
+  A_REPARAR
+  BAJA
+}
+
+model InventoryItem {
+  id           String        @id @default(cuid())
+  activityId   String
+  activity     Activity      @relation(fields: [activityId], references: [id])
+  name         String // ej. "Esquí 150cm", "Parrilla 12", "Kayak doble"
+  category     String // Equipamiento, Mobiliario, Herramientas, Consumibles, Seguridad...
+  code         String? // código interno / etiqueta
+  serialNumber String?
+  quantity     Int           @default(0) // stock actual (se mueve sólo con movimientos)
+  minQuantity  Int? // alerta de stock bajo
+  unit         String        @default("unidad")
+  location     String? // depósito, refugio, muelle...
+  condition    ItemCondition @default(BUENO)
+  unitValue    Decimal?      @db.Decimal(12, 2)
+  loanable     Boolean       @default(false) // se presta a socios/profesores
+  notes        String?
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  movements InventoryMovement[]
+  loans     InventoryLoan[]
+
+  @@unique([activityId, code])
+  @@index([activityId, active])
+}
+
+enum MovementType {
+  ALTA // compra / donación
+  BAJA // rotura, pérdida, descarte
+  AJUSTE // conteo físico
+  PRESTAMO
+  DEVOLUCION
+}
+
+// Historial inmutable: el stock es la suma de movimientos
+model InventoryMovement {
+  id        String        @id @default(cuid())
+  itemId    String
+  item      InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type      MovementType
+  delta     Int // + entra / - sale
+  reason    String?
+  loanId    String?
+  userId    String?
+  createdAt DateTime      @default(now())
+
+  @@index([itemId, createdAt])
+}
+
+model InventoryLoan {
+  id           String        @id @default(cuid())
+  itemId       String
+  item         InventoryItem @relation(fields: [itemId], references: [id])
+  quantity     Int
+  memberId     String? // socio
+  member       Member?       @relation(fields: [memberId], references: [id])
+  borrowerName String // socio, profesor o tercero
+  dueDate      DateTime?
+  returnedAt   DateTime?
+  notes        String?
+  createdAt    DateTime      @default(now())
+
+  @@index([itemId, returnedAt])
+}
+
+// Puntos de interés sobre la imagen aérea (baños, cartelería, acceso…)
+enum MapPointKind {
+  BANO
+  CARTEL
+  ACCESO
+  ESTACIONAMIENTO
+  AGUA
+  BASURA
+  PRIMEROS_AUXILIOS
+  OTRO
+}
+
+model MapPoint {
+  id         String       @id @default(cuid())
+  facilityId String
+  facility   Facility     @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  kind       MapPointKind
+  label      String
+  notes      String?
+  mapX       Float
+  mapY       Float
 }

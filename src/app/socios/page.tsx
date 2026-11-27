@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { DAYS } from "@/lib/dates";
@@ -8,7 +9,7 @@ export default async function MemberHome() {
   if (!u.memberId) return <p className="card">Tu usuario no está vinculado a una ficha de socio. Consultá en secretaría.</p>;
   const m = await db.member.findUniqueOrThrow({
     where: { id: u.memberId },
-    include: { enrollments: { include: { group: { include: { activity: true, slots: true } } } } },
+    include: { enrollments: { include: { group: { include: { activity: true, slots: true } } } }, attendance: { select: { status: true, session: { select: { groupId: true } } } } },
   });
   return (
     <div className="space-y-6">
@@ -23,15 +24,17 @@ export default async function MemberHome() {
             {m.enrollments.map((e) => (
               <li key={e.id} className="text-sm">
                 <div className="font-medium" style={{ color: e.group.activity.color }}>{e.group.activity.name} · {e.group.name}</div>
+                {(() => { const a = m.attendance.filter((x) => x.session.groupId === e.groupId); const p = a.filter((x) => x.status === "PRESENTE" || x.status === "TARDE").length; return a.length ? <div className="text-xs">Asistencia: <b>{Math.round((p / a.length) * 100)}%</b> ({p}/{a.length} clases)</div> : null; })()}
                 <div className="text-muted">{e.group.slots.map((s) => `${DAYS[s.dayOfWeek]} ${s.startTime}–${s.endTime}${s.location ? ` (${s.location})` : ""}`).join(" · ")}</div>
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div className="card opacity-70"><h2 className="h2">Refugio Dormilón</h2><p className="text-sm text-muted">Reservas online: próximamente.</p></div>
-        <div className="card opacity-70"><h2 className="h2">Barlovento</h2><p className="text-sm text-muted">Reserva de parcelas: próximamente.</p></div>
+      <div className="grid sm:grid-cols-3 gap-4">
+        <Link href="/socios/reservas/nueva" className="card hover:border-brand"><h2 className="h2">Refugio Dormilón</h2><p className="text-sm text-muted">Reservá con tarifa de socio para vos y tu grupo familiar.</p></Link>
+        <Link href="/socios/barlovento" className="card hover:border-brand"><h2 className="h2">Barlovento</h2><p className="text-sm text-muted">Elegí tu parcela con parrilla en el mapa.</p></Link>
+        <Link href="/socios/reservas" className="card hover:border-brand"><h2 className="h2">Mis reservas</h2><p className="text-sm text-muted">Estado, pagos y código del refugio.</p></Link>
       </div>
       <PasswordForm />
     </div>

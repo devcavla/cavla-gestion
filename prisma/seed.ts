@@ -5,25 +5,78 @@ import { DEFAULT_ROLES } from "../src/lib/permissions";
 const db = new PrismaClient();
 
 const ACTIVITIES = [
-  { slug: "esqui", name: "Escuela de Esquí / Snowboard", color: "#2f4fa8", description: "Chicos de 4 a 16 años, toda la temporada.",
-    staffLevels: ["Aspirante", "AADIDES Nivel 1", "AADIDES Nivel 2", "AADIDES Nivel 3", "Entrenador"], studentLevels: ["Iniciante", "Intermedio", "Avanzado", "Competencia"] },
-  { slug: "nautica", name: "Náutica", color: "#1a8fb5", staffLevels: ["Instructor", "Timonel", "Patrón"], studentLevels: ["Iniciación", "Perfeccionamiento"] },
+  { slug: "sede-centro", name: "Sede Centro", color: "#e07b2a", description: "Funcional, Stretching, Acrobungee, Escalada deportiva y Parkour.",
+    staffLevels: ["Profesor de Ed. Física", "Instructor", "Instructor de escalada", "Instructor de escalada nivel II", "Instructor de parkour"],
+    studentLevels: ["Infantiles", "Juveniles", "Adultos"] },
   { slug: "andinismo", name: "Andinismo", color: "#6b4f2a", description: "Todo el año.", staffLevels: ["Aspirante a guía", "Guía de trekking", "Guía de montaña AAGM"], studentLevels: ["Inicial", "Intermedio", "Avanzado"] },
-  { slug: "escalada", name: "Escalada deportiva", color: "#c0392b", staffLevels: ["Instructor", "Instructor nivel II"], studentLevels: ["Infantiles", "Juveniles", "Adultos"] },
-  { slug: "funcional", name: "Funcional / Stretching / Acrobungee", color: "#e07b2a", staffLevels: ["Profesor de Ed. Física", "Instructor"], studentLevels: ["Adultos"] },
-  { slug: "parkour", name: "Parkour", color: "#8e44ad", staffLevels: ["Instructor"], studentLevels: ["Infantiles", "Juveniles"] },
-  { slug: "colonia", name: "Colonia de verano", color: "#f1b329", description: "Chicos de 4 a 12 años.", staffLevels: ["Coordinador", "Profesor", "Ayudante", "Guardavidas"], studentLevels: ["4-6 años", "7-9 años", "10-12 años"] },
-  { slug: "refugio", name: "Refugio Dormilón", color: "#2e8b57", staffLevels: ["Refugiero", "Ayudante"], studentLevels: [] },
-  { slug: "barlovento", name: "Barlovento", color: "#0e7c86", description: "Concesión con parcelas numeradas y parrillas.", staffLevels: ["Encargado", "Portería", "Mantenimiento"], studentLevels: [] },
+  { slug: "barlovento", name: "Barlovento", color: "#0e7c86", description: "Concesión con 13 parcelas numeradas con parrilla.", staffLevels: ["Encargado", "Portería", "Mantenimiento"], studentLevels: [] },
+  { slug: "colonia", name: "Colonia Verano", color: "#f1b329", description: "Chicos de 4 a 12 años.", staffLevels: ["Coordinador", "Profesor", "Ayudante", "Guardavidas"], studentLevels: ["4-6 años", "7-9 años", "10-12 años"] },
+  { slug: "colonia-invierno", name: "Colonia Invierno", color: "#5b8def", description: "Colonia de vacaciones de invierno.", staffLevels: ["Coordinador", "Profesor", "Ayudante"], studentLevels: ["4-6 años", "7-9 años", "10-12 años"] },
+  { slug: "nautica", name: "Náutica", color: "#1a8fb5", staffLevels: ["Instructor", "Timonel", "Patrón"], studentLevels: ["Iniciación", "Perfeccionamiento"] },
+  { slug: "dormilon", name: "Dormilón", color: "#2e8b57", description: "Refugio Dormilón (PNNH).", staffLevels: ["Refugiero", "Mantenimiento"], studentLevels: [] },
+  { slug: "esqui", name: "Escuela de Ski/Snowboard", color: "#2f4fa8", description: "Chicos de 4 a 16 años, toda la temporada.",
+    staffLevels: ["Aspirante", "AADIDES Nivel 1", "AADIDES Nivel 2", "AADIDES Nivel 3", "Entrenador"], studentLevels: ["Iniciante", "Intermedio", "Avanzado", "Competencia"] },
+  { slug: "refugio-yeti", name: "Refugio Yeti", color: "#7a5c99", description: "Refugio Yeti.", staffLevels: ["Refugiero", "Mantenimiento"], studentLevels: [] },
 ];
+
+const NO_ATTENDANCE = ["dormilon", "barlovento", "refugio-yeti"];
+
+/**
+ * Reorganización de áreas (nov-2026): Funcional + Escalada + Parkour → "Sede Centro"; "refugio" → "Dormilón".
+ * Idempotente: mueve profesores, grupos, inventario, instalaciones y alcances de usuarios; combina niveles.
+ */
+async function reorganizeAreas() {
+  const bySlug = async (slug: string) => db.activity.findUnique({ where: { slug } });
+  const funcional = await bySlug("funcional");
+  if (funcional && !(await bySlug("sede-centro"))) await db.activity.update({ where: { id: funcional.id }, data: { slug: "sede-centro", name: "Sede Centro" } });
+  const refugio = await bySlug("refugio");
+  if (refugio && !(await bySlug("dormilon"))) await db.activity.update({ where: { id: refugio.id }, data: { slug: "dormilon", name: "Dormilón" } });
+  const colonia = await bySlug("colonia");
+  if (colonia?.name === "Colonia de verano") await db.activity.update({ where: { id: colonia.id }, data: { name: "Colonia Verano" } });
+  const esqui = await bySlug("esqui");
+  if (esqui?.name === "Escuela de Esquí / Snowboard") await db.activity.update({ where: { id: esqui.id }, data: { name: "Escuela de Ski/Snowboard" } });
+
+  const target = await bySlug("sede-centro");
+  if (!target) return;
+  for (const slug of ["escalada", "parkour"]) {
+    const src = await bySlug(slug);
+    if (!src) continue;
+    await db.$transaction(async (tx) => {
+      // Fichas de profesores: si ya tenía ficha en Sede Centro, se conserva esa
+      for (const sa of await tx.staffActivity.findMany({ where: { activityId: src.id } })) {
+        const dup = await tx.staffActivity.findUnique({ where: { staffId_activityId: { staffId: sa.staffId, activityId: target.id } } });
+        if (dup) await tx.staffActivity.delete({ where: { id: sa.id } });
+        else await tx.staffActivity.update({ where: { id: sa.id }, data: { activityId: target.id } });
+      }
+      await tx.activityGroup.updateMany({ where: { activityId: src.id }, data: { activityId: target.id } });
+      await tx.facility.updateMany({ where: { activityId: src.id }, data: { activityId: target.id } });
+      for (const it of await tx.inventoryItem.findMany({ where: { activityId: src.id } })) {
+        const clash = it.code ? await tx.inventoryItem.findFirst({ where: { activityId: target.id, code: it.code } }) : null;
+        await tx.inventoryItem.update({ where: { id: it.id }, data: { activityId: target.id, ...(clash ? { code: `${it.code}-${slug}` } : {}) } });
+      }
+      for (const u of await tx.user.findMany({ where: { activityScopes: { some: { id: src.id } } }, select: { id: true } })) {
+        await tx.user.update({ where: { id: u.id }, data: { activityScopes: { disconnect: { id: src.id }, connect: { id: target.id } } } });
+      }
+      const t = await tx.activity.findUniqueOrThrow({ where: { id: target.id } });
+      await tx.activity.update({ where: { id: target.id }, data: { staffLevels: [...new Set([...t.staffLevels, ...src.staffLevels])], studentLevels: [...new Set([...t.studentLevels, ...src.studentLevels])] } });
+      await tx.activity.delete({ where: { id: src.id } });
+    });
+    console.log(`Área "${src.name}" fusionada en Sede Centro`);
+  }
+}
 
 async function main() {
   for (const r of DEFAULT_ROLES) {
-    await db.role.upsert({ where: { key: r.key }, update: {}, create: { ...r, system: true } });
+    const existing = await db.role.findUnique({ where: { key: r.key } });
+    if (!existing) await db.role.create({ data: { ...r, system: true } });
+    // Roles de sistema: agregar permisos nuevos por defecto sin quitar los que el admin haya sumado
+    else if (existing.system) await db.role.update({ where: { id: existing.id }, data: { permissions: [...new Set([...existing.permissions, ...r.permissions])] } });
   }
+  await reorganizeAreas();
   for (const a of ACTIVITIES) {
-    await db.activity.upsert({ where: { slug: a.slug }, update: {}, create: a });
+    await db.activity.upsert({ where: { slug: a.slug }, update: {}, create: { ...a, tracksAttendance: !NO_ATTENDANCE.includes(a.slug) } });
   }
+  await db.activity.updateMany({ where: { slug: { in: NO_ATTENDANCE } }, data: { tracksAttendance: false } });
 
   const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@cavla.com.ar").toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD;
@@ -36,10 +89,91 @@ async function main() {
   });
 
   // Instalaciones reservables (se completan en Fase 2: unidades, tarifas)
-  const refugio = await db.activity.findUniqueOrThrow({ where: { slug: "refugio" } });
+  const refugio = await db.activity.findUniqueOrThrow({ where: { slug: "dormilon" } });
   const barlo = await db.activity.findUniqueOrThrow({ where: { slug: "barlovento" } });
-  await db.facility.upsert({ where: { slug: "dormilon" }, update: {}, create: { slug: "dormilon", name: "Refugio Dormilón", kind: "LODGING", capacity: 20, maxNights: 5, activityId: refugio.id } });
-  await db.facility.upsert({ where: { slug: "barlovento" }, update: {}, create: { slug: "barlovento", name: "Barlovento", kind: "DAY_USE", capacity: 300, activityId: barlo.id } });
+  const dormilonData = {
+      slug: "dormilon", name: "Refugio Dormilón", kind: "LODGING" as const, capacity: 15, maxNights: 1, activityId: refugio.id,
+      description: "Refugio de montaña dentro del Parque Nacional Nahuel Huapi. Sin refugiero: se mantiene cerrado con candado electrónico.",
+      settings: { cutoffHour: 13, openNextMonthDay: 15, holdHours: 24, minorAge: 10, holidays: [] },
+      infoText: [
+        "15 colchones en el sector para dormir: cada persona lleva su bolsa de dormir.",
+        "Cocina económica a leña (cocinar y calefaccionarse) y dos garrafas con hornalla. Ollas, pavas, platos y cubiertos disponibles.",
+        "Sin electricidad: luces LED a pilas y solares (llevar pilas AAA). No se permiten velas.",
+        "Agua en bidones: reponer desde las tomas cercanas al irse. Baño seco.",
+        "Reponer la leña usada (cajón completo, trozos de ~30 cm). Bajar TODOS los residuos.",
+        "Hay señal de teléfono en la senda y en el refugio.",
+      ].join("\n"),
+      rulesText: [
+        "Prohibido hacer fuego dentro y fuera del refugio, salvo en la cocina económica.",
+        "No dejar alimentos ni envases. Bajar todos los residuos hasta Villa La Angostura.",
+        "Reponer agua en los bidones y la leña utilizada.",
+        "Baño seco: cubrir con tierra o ceniza. No desviarse de las sendas (PNNH).",
+        "Registro de trekking del Parque Nacional Nahuel Huapi obligatorio (hasta 48 h antes).",
+        "El refugio no tiene refugiero. El titular de la reserva es responsable ante cualquier inconveniente.",
+        "El CAVLA no es responsable por daños que pudieran sufrir los visitantes; cada usuario debe contar con conocimientos y equipo adecuados.",
+        "El CAVLA puede aplicar sanciones ante incumplimientos.",
+      ].join("\n"),
+      paymentInfo: "Transferencia a la cuenta del Club Andino Villa La Angostura (Banco Provincia del Neuquén). Alias: CLUBANDINOVLA. Subí el comprobante en tu reserva.",
+  };
+  let dormilon = await db.facility.upsert({ where: { slug: "dormilon" }, update: {}, create: dormilonData });
+  // Instalación creada por una versión anterior del seed sin reglas → completarla (no pisa una configuración existente)
+  if (!dormilon.settings) dormilon = await db.facility.update({ where: { id: dormilon.id }, data: dormilonData });
+  if ((await db.rate.count({ where: { facilityId: dormilon.id } })) === 0) {
+    const validFrom = new Date("2026-01-01T00:00:00Z");
+    await db.rate.createMany({
+      data: [
+        { facilityId: dormilon.id, concept: "NIGHT_PER_PERSON", category: "SOCIO", amount: 15000, validFrom, label: "Socio CAVLA/CAB mayor de 10" },
+        { facilityId: dormilon.id, concept: "NIGHT_PER_PERSON", category: "NO_SOCIO", amount: 45000, validFrom, label: "No socio mayor de 10" },
+        { facilityId: dormilon.id, concept: "NIGHT_PER_PERSON", category: "MENOR_SOCIO", amount: 0, validFrom, label: "Menor de 10" },
+        { facilityId: dormilon.id, concept: "NIGHT_PER_PERSON", category: "MENOR_NO_SOCIO", amount: 0, validFrom, label: "Menor de 10" },
+      ],
+    });
+  }
+  const barlovento = await db.facility.upsert({
+    where: { slug: "barlovento" },
+    update: {},
+    create: { slug: "barlovento", name: "Barlovento", kind: "DAY_USE", capacity: 300, activityId: barlo.id, publicBooking: false, description: "Concesión con 13 parcelas numeradas, cada una con parrilla. Asignación por socio y por día." },
+  });
+  if (barlovento.lat == null) {
+    // Ubicación GPS (Google Maps: "BARLOVENTO", Villa La Angostura)
+    await db.facility.update({ where: { id: barlovento.id }, data: { lat: -40.8088755, lng: -71.5844179, address: "Barlovento, Villa La Angostura, Neuquén" } });
+  }
+  // Posición (% sobre la imagen aérea) de cada parcela, numeradas de norte a sur siguiendo la costa
+  const PARCEL_POS: [number, number][] = [
+    [11.4, 17.8], [16.2, 25.6], [10.8, 31.6], [21.3, 35.3], [13.9, 38.0], [27.3, 49.5], [19.8, 53.5],
+    [23.2, 60.5], [32.0, 61.5], [39.9, 66.3], [30.1, 69.4], [48.7, 72.2], [41.9, 76.2],
+  ];
+  for (let n = 1; n <= 13; n++) {
+    const [mapX, mapY] = PARCEL_POS[n - 1];
+    const unit = await db.unit.upsert({
+      where: { facilityId_number: { facilityId: barlovento.id, number: n } },
+      update: {},
+      create: { facilityId: barlovento.id, number: n, label: `Parcela ${n}`, hasGrill: true, membersOnly: true, mapX, mapY },
+    });
+    if (unit.mapX == null) await db.unit.update({ where: { id: unit.id }, data: { mapX, mapY } });
+  }
+  if ((await db.rate.count({ where: { facilityId: barlovento.id, concept: "GRILL_PER_DAY" } })) === 0) {
+    // Parrilla: adicional opcional y pago (valores de EJEMPLO)
+    const validFrom = new Date("2026-01-01T00:00:00Z");
+    await db.rate.createMany({
+      data: [
+        { facilityId: barlovento.id, concept: "GRILL_PER_DAY", category: "SOCIO", amount: 5000, validFrom, label: "Parrilla por día – socio (ejemplo)" },
+        { facilityId: barlovento.id, concept: "GRILL_PER_DAY", category: "NO_SOCIO", amount: 8000, validFrom, label: "Parrilla por día – no socio (ejemplo)" },
+      ],
+    });
+  }
+  if ((await db.rate.count({ where: { facilityId: barlovento.id } })) === 0) {
+    // ⚠️ Valores de EJEMPLO: editarlos en Reservas → Configuración
+    const validFrom = new Date("2026-01-01T00:00:00Z");
+    await db.rate.createMany({
+      data: [
+        { facilityId: barlovento.id, concept: "UNIT_PER_DAY", category: "SOCIO", amount: 10000, validFrom, label: "Parcela por día – socio (ejemplo)" },
+        { facilityId: barlovento.id, concept: "UNIT_PER_DAY", category: "NO_SOCIO", amount: 30000, validFrom, label: "Parcela por día – no socio (ejemplo)" },
+        { facilityId: barlovento.id, concept: "ENTRY_PER_PERSON", category: "SOCIO", amount: 0, validFrom, label: "Ingreso socio (ejemplo)" },
+        { facilityId: barlovento.id, concept: "ENTRY_PER_PERSON", category: "NO_SOCIO", amount: 5000, validFrom, label: "Ingreso no socio (ejemplo)" },
+      ],
+    });
+  }
 
   console.log(`Seed OK. Admin: ${email}`);
 }

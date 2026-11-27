@@ -17,6 +17,7 @@ export function ActivityForm({ a }: { a?: Activity }) {
         <textarea className="input font-mono" name="studentLevels" rows={5} defaultValue={a?.studentLevels.join("\n")} />
       </Field>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={a?.active ?? true} /> Activa</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="tracksAttendance" defaultChecked={a?.tracksAttendance ?? true} /> Lleva asistencia (presentes)</label>
     </ActionForm>
   );
 }

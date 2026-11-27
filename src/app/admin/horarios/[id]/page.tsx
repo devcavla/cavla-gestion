@@ -27,7 +27,10 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-6">
       <Link href="/admin/horarios" className="link text-sm">← Grupos y horarios</Link>
-      <h1 className="h1">{g.activity.name} · {g.name}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="h1 flex-1">{g.activity.name} · {g.name}</h1>
+        {g.activity.tracksAttendance && <Link href={`/admin/horarios/${g.id}/asistencia`} className="btn btn-accent">Tomar asistencia</Link>}
+      </div>
       <GroupForm g={g} activities={activities} readOnly={!canEdit} />
 
       <div className="grid lg:grid-cols-2 gap-4">

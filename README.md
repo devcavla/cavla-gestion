@@ -197,7 +197,8 @@ Cuando se desactiva un usuario, se le cambia el rol o la contraseña, o se edita
 | Áreas | `/admin/actividades` | Niveles de profesor y alumno por área, y el switch "lleva asistencia" |
 | Profesores | `/admin/profesores` | Ficha única por persona, **una ficha por área** (nivel, certificación, vencimientos) y documentos |
 | Socios | `/admin/socios` | Padrón, estado, grupo familiar, actividades y documentación |
-| Grupos y asistencia | `/admin/horarios` | Grilla semanal y grupos. **Tomar asistencia** (P/T/A/J, pensado para el celular) con historial y % por socio |
+| **Asistencia** | `/admin/asistencia` | Las **clases de hoy** con un botón para tomar asistencia, el estado de cada una (tomada o pendiente), navegación por fecha y el listado de todos los grupos |
+| Grupos y horarios | `/admin/horarios` | Grilla semanal y grupos. **Tomar asistencia** (P/T/A/J, pensado para el celular) con historial y % por socio |
 | **Reservas** | `/admin/reservas` | Bandeja "Para hacer", ocupación, lista y ficha de cada reserva. Barlovento, mapa, configuración y manual (*¿Cómo funciona?*) |
 | **Inventario** | `/admin/inventario` | Ítems por área: stock en depósito, alertas de stock bajo, movimientos (alta / baja / ajuste), **préstamos** con vencimiento, facturas y fotos |
 | Auditoría | `/admin/auditoria` | Quién hizo qué y cuándo |

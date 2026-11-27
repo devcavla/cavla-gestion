@@ -4,9 +4,10 @@ import { db } from "./db";
 import { hasPerm, scopedActivityIds, type CurrentUser } from "./session";
 import { arDay } from "./booking/rules";
 import { addDays } from "./dates";
+import { pendingToday } from "./attendance";
 
 export type Priority = "URGENTE" | "HOY" | "AVISO";
-export type Module = "reservas" | "inventario" | "profesores";
+export type Module = "reservas" | "inventario" | "profesores" | "asistencia";
 export type PendingTask = {
   key: string;
   priority: Priority;
@@ -77,6 +78,23 @@ export const getPendingTasks = cache(async (u: CurrentUser): Promise<PendingTask
     for (const g of byArea(review, (r) => r.facility.activity)) {
       const refunds = g.rows.filter((r) => r.status === "CANCELLED").length;
       tasks.push({ key: `review-${g.area?.id}`, priority: "HOY", module: "reservas", count: g.rows.length, text: plural(g.rows.length, "reserva para revisar", "reservas para revisar"), detail: refunds ? `${plural(refunds, "reintegro", "reintegros")}` : "socios CAB a verificar", area: g.area, href: "/admin/reservas", cta: "Revisar" });
+    }
+  }
+
+  if (hasPerm(u, "attendance.take")) {
+    const classes = await pendingToday(u);
+    const byActivity = new Map<string, { name: string; color: string; n: number }>();
+    for (const c of classes) {
+      const cur = byActivity.get(c.activity.slug) ?? { name: c.activity.name, color: c.activity.color, n: 0 };
+      cur.n++;
+      byActivity.set(c.activity.slug, cur);
+    }
+    for (const [slug, v] of byActivity) {
+      tasks.push({
+        key: `att-${slug}`, priority: "HOY", module: "asistencia", count: v.n,
+        text: plural(v.n, "clase de hoy sin tomar asistencia", "clases de hoy sin tomar asistencia"),
+        area: { id: slug, name: v.name, color: v.color }, href: "/admin/asistencia", cta: "Tomar",
+      });
     }
   }
 

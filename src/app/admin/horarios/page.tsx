@@ -22,6 +22,7 @@ export default async function Schedules({ searchParams }: { searchParams: Promis
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="h1">Grupos y horarios</h1>
+        <Link href="/admin/asistencia" className="btn btn-accent">Tomar asistencia</Link>
         {hasPerm(u, "schedules.manage") && <Link href="/admin/horarios/nuevo" className="btn">Nuevo grupo</Link>}
       </div>
       <div className="flex gap-2 flex-wrap">
@@ -36,7 +37,7 @@ export default async function Schedules({ searchParams }: { searchParams: Promis
               <div className="text-xs font-semibold text-muted uppercase mb-2 text-center">{DAYS[d]}</div>
               <div className="space-y-2">
                 {slots.filter((s) => s.dayOfWeek === d).sort((a, b) => a.startTime.localeCompare(b.startTime)).map((s) => (
-                  <Link key={s.id} href={`/admin/horarios/${s.g.id}`} className="block rounded-lg p-2 text-xs hover:brightness-95" style={{ background: `${s.g.activity.color}1a`, borderLeft: `3px solid ${s.g.activity.color}` }}>
+                  <Link key={s.id} href={s.g.activity.tracksAttendance ? `/admin/horarios/${s.g.id}/asistencia` : `/admin/horarios/${s.g.id}`} className="block rounded-lg p-2 text-xs hover:brightness-95" style={{ background: `${s.g.activity.color}1a`, borderLeft: `3px solid ${s.g.activity.color}` }}>
                     <div className="font-semibold">{s.startTime}–{s.endTime}</div>
                     <div>{s.g.name}</div>
                     <div className="text-muted">{s.location}{s.staff ? ` · ${s.staff.firstName} ${s.staff.lastName[0]}.` : ""}</div>
@@ -50,7 +51,7 @@ export default async function Schedules({ searchParams }: { searchParams: Promis
 
       <div className="card p-0 overflow-x-auto">
         <table className="table">
-          <thead><tr><th>Grupo</th><th>Área</th><th>Nivel</th><th>Edades</th><th>Inscriptos</th><th>Temporada</th></tr></thead>
+          <thead><tr><th>Grupo</th><th>Área</th><th>Nivel</th><th>Edades</th><th>Inscriptos</th><th>Temporada</th><th></th></tr></thead>
           <tbody>
             {groups.map((g) => (
               <tr key={g.id}>
@@ -60,6 +61,9 @@ export default async function Schedules({ searchParams }: { searchParams: Promis
                 <td>{g.ageMin || g.ageMax ? `${g.ageMin ?? "?"}–${g.ageMax ?? "?"}` : "—"}</td>
                 <td>{g._count.enrollments}{g.capacity ? ` / ${g.capacity}` : ""}</td>
                 <td>{g.season ?? "—"}</td>
+                <td className="whitespace-nowrap">
+                  {g.activity.tracksAttendance && <Link href={`/admin/horarios/${g.id}/asistencia`} className="btn btn-ghost btn-sm">Asistencia</Link>}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -40,34 +40,6 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
           {!g.active && <p className="badge badge-danger">Inactivo / cupo completo</p>}
         </div>
       )}
-      <GroupForm g={g} activities={activities} readOnly={!canEdit} />
-
-      <div className="card space-y-3">
-        <h2 className="h2">Cuotas / aranceles</h2>
-        {g.fees.length === 0 && <p className="text-sm text-muted">Sin cuotas cargadas.</p>}
-        <div className="grid md:grid-cols-2 gap-3">
-          {g.fees.map((f) => (
-            <div key={f.id} className="flex items-end gap-2">
-              <ActionForm action={saveFee.bind(null, g.id, f.id)} submit={canEdit ? "✓" : null} submitClass="btn btn-ghost btn-sm" className="flex-1 grid grid-cols-2 gap-2">
-                <input className="input" name="label" defaultValue={f.label} required disabled={!canEdit} />
-                <input className="input" type="number" step="0.01" name="amount" defaultValue={String(f.amount)} required disabled={!canEdit} />
-                <input className="input" name="period" defaultValue={f.period ?? ""} placeholder="AAAA-MM" disabled={!canEdit} />
-                <input className="input" name="notes" defaultValue={f.notes ?? ""} placeholder="Notas" disabled={!canEdit} />
-              </ActionForm>
-              {canEdit && <ActionForm action={deleteFee.bind(null, f.id)} submit="×" submitClass="btn btn-danger btn-sm" confirm={`¿Eliminar "${f.label}"?`} />}
-            </div>
-          ))}
-        </div>
-        {canEdit && (
-          <ActionForm action={saveFee.bind(null, g.id, null)} submit="Agregar cuota" resetOnOk className="grid sm:grid-cols-4 gap-2 border-t border-border pt-3">
-            <Field label="Nombre"><input className="input" name="label" required placeholder="Enero 2027" /></Field>
-            <Field label="Monto socio"><input className="input" type="number" step="0.01" name="amount" required /></Field>
-            <Field label="Monto no socio"><input className="input" type="number" step="0.01" name="amountNonMember" /></Field>
-            <Field label="Período"><input className="input" name="period" placeholder="2027-01" /></Field>
-          </ActionForm>
-        )}
-        {g.fees.length > 0 && <p className="text-xs text-muted">Total del período: {money(g.fees.reduce((t, f) => t + Number(f.amount), 0))}</p>}
-      </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
         <div className="card space-y-3">
@@ -112,6 +84,37 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
           )}
         </div>
       </div>
+      <div className="card space-y-3">
+        <h2 className="h2">Cuotas / aranceles</h2>
+        {g.fees.length === 0 && <p className="text-sm text-muted">Sin cuotas cargadas.</p>}
+        <div className="grid md:grid-cols-2 gap-3">
+          {g.fees.map((f) => (
+            <div key={f.id} className="flex items-end gap-2">
+              <ActionForm action={saveFee.bind(null, g.id, f.id)} submit={canEdit ? "✓" : null} submitClass="btn btn-ghost btn-sm" className="flex-1 grid grid-cols-2 gap-2">
+                <input className="input" name="label" defaultValue={f.label} required disabled={!canEdit} />
+                <input className="input" type="number" step="0.01" name="amount" defaultValue={String(f.amount)} required disabled={!canEdit} />
+                <input className="input" name="period" defaultValue={f.period ?? ""} placeholder="AAAA-MM" disabled={!canEdit} />
+                <input className="input" name="notes" defaultValue={f.notes ?? ""} placeholder="Notas" disabled={!canEdit} />
+              </ActionForm>
+              {canEdit && <ActionForm action={deleteFee.bind(null, f.id)} submit="×" submitClass="btn btn-danger btn-sm" confirm={`¿Eliminar "${f.label}"?`} />}
+            </div>
+          ))}
+        </div>
+        {canEdit && (
+          <ActionForm action={saveFee.bind(null, g.id, null)} submit="Agregar cuota" resetOnOk className="grid sm:grid-cols-4 gap-2 border-t border-border pt-3">
+            <Field label="Nombre"><input className="input" name="label" required placeholder="Enero 2027" /></Field>
+            <Field label="Monto socio"><input className="input" type="number" step="0.01" name="amount" required /></Field>
+            <Field label="Monto no socio"><input className="input" type="number" step="0.01" name="amountNonMember" /></Field>
+            <Field label="Período"><input className="input" name="period" placeholder="2027-01" /></Field>
+          </ActionForm>
+        )}
+        {g.fees.length > 0 && <p className="text-xs text-muted">Total del período: {money(g.fees.reduce((t, f) => t + Number(f.amount), 0))}</p>}
+      </div>
+
+      <details className="card">
+        <summary className="cursor-pointer font-medium text-brand">Configuración del grupo (nivel, edades, cupo, período)</summary>
+        <div className="mt-4"><GroupForm g={g} activities={activities} readOnly={!canEdit} /></div>
+      </details>
     </div>
   );
 }

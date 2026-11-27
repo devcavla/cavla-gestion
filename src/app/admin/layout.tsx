@@ -12,7 +12,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   items.push({ href: "/admin/actividades", label: "Áreas" });
   if (hasPerm(u, "staff.read")) items.push({ href: "/admin/profesores", label: "Profesores", badge: badges.profesores });
   if (hasPerm(u, "members.read")) items.push({ href: "/admin/socios", label: "Socios" });
-  if (hasPerm(u, "schedules.read")) items.push({ href: "/admin/horarios", label: "Grupos y asistencia" });
+  if (hasPerm(u, "schedules.read")) items.push({ href: "/admin/asistencia", label: "Asistencia", badge: badges.asistencia });
+  if (hasPerm(u, "schedules.read")) items.push({ href: "/admin/horarios", label: "Grupos y horarios" });
   if (hasPerm(u, "bookings.read")) items.push({ href: "/admin/reservas", label: "Reservas", badge: badges.reservas });
   if (hasPerm(u, "inventory.read")) items.push({ href: "/admin/inventario", label: "Inventario", badge: badges.inventario });
   if (hasPerm(u, "finance.read")) items.push({ href: "/admin/caja", label: "Caja" });

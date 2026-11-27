@@ -11,7 +11,8 @@ export default async function MyBookings() {
     <div className="space-y-5">
       <div className="flex flex-wrap gap-3 items-center">
         <h1 className="h1 flex-1">Mis reservas</h1>
-        <Link href="/socios/reservas/nueva" className="btn">Reservar Refugio Dormilón</Link>
+        <Link href="/socios/reservas/nueva?r=dormilon" className="btn">Reservar Dormilón</Link>
+        <Link href="/socios/reservas/nueva?r=yeti" className="btn">Reservar Yeti</Link>
         <Link href="/socios/barlovento" className="btn btn-accent">Parcela en Barlovento</Link>
       </div>
       <div className="card p-0 overflow-x-auto">

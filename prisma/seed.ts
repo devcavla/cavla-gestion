@@ -65,6 +65,19 @@ async function reorganizeAreas() {
   }
 }
 
+async function ensureLodgingRates(facilityId: string) {
+  if ((await db.rate.count({ where: { facilityId } })) > 0) return;
+  const validFrom = new Date("2026-01-01T00:00:00Z");
+  await db.rate.createMany({
+    data: [
+      { facilityId, concept: "NIGHT_PER_PERSON", category: "SOCIO", amount: 15000, validFrom, label: "Socio CAVLA/CAB mayor de 10" },
+      { facilityId, concept: "NIGHT_PER_PERSON", category: "NO_SOCIO", amount: 45000, validFrom, label: "No socio mayor de 10" },
+      { facilityId, concept: "NIGHT_PER_PERSON", category: "MENOR_SOCIO", amount: 0, validFrom, label: "Menor de 10" },
+      { facilityId, concept: "NIGHT_PER_PERSON", category: "MENOR_NO_SOCIO", amount: 0, validFrom, label: "Menor de 10" },
+    ],
+  });
+}
+
 async function main() {
   for (const r of DEFAULT_ROLES) {
     const existing = await db.role.findUnique({ where: { key: r.key } });
@@ -118,17 +131,22 @@ async function main() {
   let dormilon = await db.facility.upsert({ where: { slug: "dormilon" }, update: {}, create: dormilonData });
   // Instalación creada por una versión anterior del seed sin reglas → completarla (no pisa una configuración existente)
   if (!dormilon.settings) dormilon = await db.facility.update({ where: { id: dormilon.id }, data: dormilonData });
-  if ((await db.rate.count({ where: { facilityId: dormilon.id } })) === 0) {
-    const validFrom = new Date("2026-01-01T00:00:00Z");
-    await db.rate.createMany({
-      data: [
-        { facilityId: dormilon.id, concept: "NIGHT_PER_PERSON", category: "SOCIO", amount: 15000, validFrom, label: "Socio CAVLA/CAB mayor de 10" },
-        { facilityId: dormilon.id, concept: "NIGHT_PER_PERSON", category: "NO_SOCIO", amount: 45000, validFrom, label: "No socio mayor de 10" },
-        { facilityId: dormilon.id, concept: "NIGHT_PER_PERSON", category: "MENOR_SOCIO", amount: 0, validFrom, label: "Menor de 10" },
-        { facilityId: dormilon.id, concept: "NIGHT_PER_PERSON", category: "MENOR_NO_SOCIO", amount: 0, validFrom, label: "Menor de 10" },
-      ],
-    });
-  }
+  await ensureLodgingRates(dormilon.id);
+
+  // Refugio Yeti: mismas reglas y tarifas que el Dormilón, 6 lugares
+  const yetiArea = await db.activity.findUniqueOrThrow({ where: { slug: "refugio-yeti" } });
+  const yeti = await db.facility.upsert({
+    where: { slug: "yeti" },
+    update: {},
+    create: {
+      ...dormilonData,
+      slug: "yeti", name: "Refugio Yeti", capacity: 6, activityId: yetiArea.id,
+      description: "Refugio de montaña del CAVLA. Sin refugiero: se mantiene cerrado con candado.",
+      infoText: ["6 lugares: cada persona lleva su bolsa de dormir.", "Completar servicios, acceso y qué llevar en Reservas → Configuración."].join("\n"),
+    },
+  });
+  await ensureLodgingRates(yeti.id);
+
   const barlovento = await db.facility.upsert({
     where: { slug: "barlovento" },
     update: {},

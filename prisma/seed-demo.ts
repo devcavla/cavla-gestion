@@ -69,7 +69,7 @@ async function main() {
   // Grupo familiar del socio de ejemplo
   await db.member.updateMany({ where: { number: { in: [1007, 1008] } }, data: { holderId: socio.id } });
   const demoUsers = [
-    { email: "reservas@cavla.com.ar", name: "Laura Reservas", role: "RESERVAS", scopes: ["dormilon", "barlovento"] },
+    { email: "reservas@cavla.com.ar", name: "Laura Reservas", role: "RESERVAS", scopes: ["dormilon", "refugio-yeti", "barlovento"] },
     { email: "coord.ski@cavla.com.ar", name: "Pablo Coordinador Ski", role: "COORDINADOR", scopes: ["esqui"] },
     { email: "profesor@cavla.com.ar", name: "Martín Quiroga", role: "PROFESOR", scopes: ["esqui"] },
     { email: "secretaria@cavla.com.ar", name: "Carla Secretaría", role: "ADMINISTRATIVO", scopes: [] },
@@ -79,7 +79,8 @@ async function main() {
   for (const du of demoUsers) {
     await db.user.upsert({
       where: { email: du.email },
-      update: {},
+      // update: mantiene los alcances de ejemplo al día (ej. se agregó el Refugio Yeti)
+      update: { activityScopes: { connect: du.scopes.map((slug) => ({ id: act[slug].id })) } },
       create: {
         email: du.email, name: du.name, roleId: await role(du.role), passwordHash: hash, memberId: du.memberId ?? null,
         activityScopes: { connect: du.scopes.map((slug) => ({ id: act[slug].id })) },

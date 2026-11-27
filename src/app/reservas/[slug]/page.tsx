@@ -8,7 +8,7 @@ import { money } from "@/lib/dates";
 export default async function PublicBooking({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const u = await getCurrentUser();
-  if (u?.role.key === "SOCIO") redirect("/socios/reservas/nueva"); // el socio reserva desde su portal
+  if (u?.role.key === "SOCIO") redirect(`/socios/reservas/nueva?r=${slug}`); // el socio reserva desde su portal
   const data = await lodgingFormData(slug);
   if (!data || !data.facility.active || !data.facility.publicBooking) notFound();
   const { facility: f, settings: s, days, rates } = data;

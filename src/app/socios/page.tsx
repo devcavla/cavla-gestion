@@ -32,7 +32,7 @@ export default async function MemberHome() {
         )}
       </div>
       <div className="grid sm:grid-cols-3 gap-4">
-        <Link href="/socios/reservas/nueva" className="card hover:border-brand"><h2 className="h2">Refugio Dormilón</h2><p className="text-sm text-muted">Reservá con tarifa de socio para vos y tu grupo familiar.</p></Link>
+        <Link href="/socios/reservas/nueva" className="card hover:border-brand"><h2 className="h2">Refugios</h2><p className="text-sm text-muted">Dormilón y Yeti: reservá con tarifa de socio para vos y tu grupo familiar.</p></Link>
         <Link href="/socios/barlovento" className="card hover:border-brand"><h2 className="h2">Barlovento</h2><p className="text-sm text-muted">Elegí tu parcela con parrilla en el mapa.</p></Link>
         <Link href="/socios/reservas" className="card hover:border-brand"><h2 className="h2">Mis reservas</h2><p className="text-sm text-muted">Estado, pagos y código del refugio.</p></Link>
       </div>

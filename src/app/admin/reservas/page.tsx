@@ -34,8 +34,8 @@ export default async function ReservasInbox({ searchParams }: { searchParams: Pr
     db.booking.findMany({ where: { ...base, status: "CONFIRMED", trekkingOk: true, codeReleasedAt: null, checkIn: { gte: today, lte: soon }, facility: { kind: "LODGING" } } }),
     db.booking.findMany({ where: { ...base, status: "CONFIRMED", trekkingOk: false, checkIn: { gte: today, lte: soon }, facility: { kind: "LODGING" } } }),
   ]);
-  const lodging = facilities.find((f) => f.kind === "LODGING" && (!current || f.id === current.id));
-  const occ = lodging ? await occupancy(lodging.id, today, addDays(today, 21)) : null;
+  const lodgings = facilities.filter((f) => f.kind === "LODGING" && (!current || f.id === current.id));
+  const occs = await Promise.all(lodgings.map(async (l) => ({ l, occ: await occupancy(l.id, today, addDays(today, 21)) })));
 
   const todo = [
     { title: "Comprobantes a validar", items: receipts.map((p) => ({ id: p.bookingId, text: `${p.booking.code} · ${p.booking.contactName} · ${money(p.amount)}` })), cls: "border-accent" },
@@ -61,8 +61,8 @@ export default async function ReservasInbox({ searchParams }: { searchParams: Pr
         ))}
       </div>
 
-      {occ && lodging && (
-        <div className="card">
+      {occs.map(({ l: lodging, occ }) => (
+        <div key={lodging.id} className="card">
           <h2 className="h2 mb-3">Ocupación {lodging.name} · próximas 3 semanas</h2>
           <div className="flex gap-1 overflow-x-auto pb-1">
             {[...occ.entries()].map(([day, used]) => {
@@ -76,7 +76,7 @@ export default async function ReservasInbox({ searchParams }: { searchParams: Pr
             })}
           </div>
         </div>
-      )}
+      ))}
 
       <form className="card flex flex-wrap gap-3 items-end">
         <select className="input w-44" name="inst" defaultValue={sp.inst ?? ""}><option value="">Todas</option>{facilities.map((f) => <option key={f.id} value={f.slug}>{f.name}</option>)}</select>

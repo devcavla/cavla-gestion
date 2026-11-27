@@ -9,9 +9,10 @@ export default async function Ayuda() {
       <ReservasTabs u={u} active="/admin/reservas/ayuda" />
 
       <div className="card space-y-3 text-sm leading-relaxed">
-        <h2 className="h2 mt-2">Refugio Dormilón: el circuito completo</h2>
+        <h2 className="h2 mt-2">Refugios (Dormilón y Yeti): el circuito completo</h2>
+        <p>Los dos refugios funcionan igual; cambia la capacidad (Dormilón 15, Yeti 6). Cada uno tiene su configuración, tarifas, cierres y código de candado propios.</p>
         <ol className="list-decimal pl-5 space-y-2">
-          <li><b>El titular reserva</b>: no socio en <code>/reservas/dormilon</code> (sin cuenta) o socio desde su portal. Elige la fecha (sólo las habilitadas), carga la <b>nómina con DNI</b> y acepta el reglamento. El sistema calcula el precio: <b>los socios CAVLA se detectan solos por DNI</b> contra el padrón de socios activos; si alguien dice “socio CAB”, se le cobra tarifa socio pero la reserva queda marcada <b>a verificar</b>.</li>
+          <li><b>El titular reserva</b>: no socio en <code>/reservas/dormilon</code> o <code>/reservas/yeti</code> (sin cuenta) o socio desde su portal. Elige la fecha (sólo las habilitadas), carga la <b>nómina con DNI</b> y acepta el reglamento. El sistema calcula el precio: <b>los socios CAVLA se detectan solos por DNI</b> contra el padrón de socios activos; si alguien dice “socio CAB”, se le cobra tarifa socio pero la reserva queda marcada <b>a verificar</b>.</li>
           <li><b>Se retiene el lugar</b> (estado <i>Pendiente de pago</i>) durante el plazo configurado (24 h por defecto, nunca después del horario de corte). Si no paga, vence solo y se libera.</li>
           <li><b>Pago</b>: el titular transfiere y <b>sube el comprobante</b> en su reserva. Te aparece en la Bandeja como <i>Comprobante a validar</i>. Abrís la reserva → Pagos → <b>Ver</b> el comprobante → <b>Aprobar</b> (o Rechazar). Al aprobarse el total, pasa a <b>Confirmada</b>. También podés <b>Registrar pago</b> manual (efectivo, transferencia que llegó por otro canal).</li>
           <li><b>Registro de trekking PNNH</b>: el titular lo hace hasta 48 h antes y sube el comprobante. En la reserva tocás <b>Validar registro de trekking</b>.</li>
@@ -21,7 +22,7 @@ export default async function Ayuda() {
 
         <h2 className="h2 mt-2">Reglas cargadas (editables en Configuración)</h2>
         <ul className="list-disc pl-5 space-y-1">
-          <li>15 lugares · 1 pernocte por grupo · menores de 10 sin cargo.</li>
+          <li>Dormilón 15 lugares, Yeti 6 · 1 pernocte por grupo · menores de 10 sin cargo.</li>
           <li>Se reserva hasta las <b>13 h del día hábil anterior</b> (fines de semana y feriados: hasta el viernes/día hábil previo). Los feriados se cargan en Configuración.</li>
           <li>El <b>día 15</b> de cada mes se habilita el mes siguiente.</li>
           <li>Una misma persona (DNI) no puede figurar en dos reservas la misma noche. Máximo 3 reservas impagas por conexión (anti-abuso).</li>

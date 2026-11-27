@@ -1,0 +1,122 @@
+"use server";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { requirePermission, scopedActivityIds } from "@/lib/session";
+import { audit } from "@/lib/audit";
+import { run, UserError, type ActionState } from "@/lib/action";
+import { obj, optInt, optStr, reqStr, checkbox, time } from "@/lib/form";
+import { assertActivityInScope } from "@/lib/scope";
+
+const groupSchema = z.object({
+  activityId: reqStr(),
+  name: reqStr(),
+  level: optStr,
+  ageMin: optInt,
+  ageMax: optInt,
+  capacity: optInt,
+  season: optStr,
+  membersOnly: checkbox,
+  active: checkbox,
+});
+
+async function groupInScope(groupId: string, u: Awaited<ReturnType<typeof requirePermission>>) {
+  const g = await db.activityGroup.findUniqueOrThrow({ where: { id: groupId } });
+  assertActivityInScope(u, g.activityId);
+  return g;
+}
+
+export async function saveGroup(id: string | null, _: ActionState, fd: FormData) {
+  let newId: string | null = null;
+  const r = await run(async () => {
+    const u = await requirePermission("schedules.manage");
+    const d = groupSchema.parse(obj(fd));
+    assertActivityInScope(u, d.activityId);
+    const data = { ...d, level: d.level ?? null, ageMin: d.ageMin ?? null, ageMax: d.ageMax ?? null, capacity: d.capacity ?? null, season: d.season ?? null };
+    if (id) {
+      await groupInScope(id, u);
+      await db.activityGroup.update({ where: { id }, data });
+      await audit(u.id, "group.update", "ActivityGroup", id);
+      revalidatePath(`/admin/horarios/${id}`);
+    } else {
+      const g = await db.activityGroup.create({ data });
+      await audit(u.id, "group.create", "ActivityGroup", g.id);
+      newId = g.id;
+    }
+  });
+  if (newId) redirect(`/admin/horarios/${newId}`);
+  return r;
+}
+
+const slotSchema = z.object({ dayOfWeek: z.coerce.number().int().min(0).max(6), startTime: time, endTime: time, location: optStr, staffId: optStr });
+
+export async function addSlot(groupId: string, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("schedules.manage");
+    const g = await groupInScope(groupId, u);
+    const d = slotSchema.parse(obj(fd));
+    if (d.endTime <= d.startTime) throw new UserError("La hora de fin debe ser posterior al inicio");
+    if (d.staffId) {
+      // El profesor debe pertenecer al área del grupo (BOLA: staffId viene del cliente)
+      const sa = await db.staffActivity.findUnique({ where: { staffId_activityId: { staffId: d.staffId, activityId: g.activityId } }, include: { staff: true } });
+      if (!sa || !sa.staff.active) throw new UserError("El profesor no pertenece a esta área");
+      // Evitar superposición del mismo profesor
+      const clash = await db.scheduleSlot.findFirst({
+        where: { staffId: d.staffId, dayOfWeek: d.dayOfWeek, startTime: { lt: d.endTime }, endTime: { gt: d.startTime }, group: { active: true } },
+        include: { group: true },
+      });
+      if (clash) {
+        const visible = !scopedActivityIds(u) || scopedActivityIds(u)!.includes(clash.group.activityId);
+        throw new UserError(`El profesor ya tiene ${visible ? clash.group.name : "otra clase"} ${clash.startTime}–${clash.endTime} ese día`);
+      }
+    }
+    await db.scheduleSlot.create({ data: { groupId, ...d, location: d.location ?? null, staffId: d.staffId ?? null } });
+    await audit(u.id, "slot.create", "ActivityGroup", groupId, d);
+    revalidatePath(`/admin/horarios/${groupId}`);
+    return "Horario agregado";
+  });
+}
+
+export async function removeSlot(slotId: string, _: ActionState) {
+  return run(async () => {
+    const u = await requirePermission("schedules.manage");
+    const s = await db.scheduleSlot.findUniqueOrThrow({ where: { id: slotId } });
+    await groupInScope(s.groupId, u);
+    await db.scheduleSlot.delete({ where: { id: slotId } });
+    await audit(u.id, "slot.delete", "ActivityGroup", s.groupId);
+    revalidatePath(`/admin/horarios/${s.groupId}`);
+    return "Eliminado";
+  });
+}
+
+export async function enroll(groupId: string, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("schedules.manage");
+    const g = await groupInScope(groupId, u);
+    const number = z.coerce.number().int().positive().parse(fd.get("number"));
+    const m = await db.member.findUnique({ where: { number } });
+    if (!m) throw new UserError(`No existe el socio nº ${number}`);
+    if (m.status !== "ACTIVO") throw new UserError(`El socio está ${m.status}`);
+    if (g.capacity) {
+      const n = await db.enrollment.count({ where: { groupId } });
+      if (n >= g.capacity) throw new UserError("Grupo completo");
+    }
+    await db.enrollment.create({ data: { groupId, memberId: m.id } });
+    await audit(u.id, "enrollment.create", "ActivityGroup", groupId, { memberId: m.id });
+    revalidatePath(`/admin/horarios/${groupId}`);
+    return `${m.firstName} ${m.lastName} inscripto`;
+  });
+}
+
+export async function unenroll(enrollmentId: string, _: ActionState) {
+  return run(async () => {
+    const u = await requirePermission("schedules.manage");
+    const e = await db.enrollment.findUniqueOrThrow({ where: { id: enrollmentId } });
+    await groupInScope(e.groupId, u);
+    await db.enrollment.delete({ where: { id: enrollmentId } });
+    await audit(u.id, "enrollment.delete", "ActivityGroup", e.groupId, { memberId: e.memberId });
+    revalidatePath(`/admin/horarios/${e.groupId}`);
+    return "Baja realizada";
+  });
+}

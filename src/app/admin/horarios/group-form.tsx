@@ -1,0 +1,27 @@
+import type { Activity, ActivityGroup } from "@prisma/client";
+import { ActionForm } from "@/components/action-form";
+import { Field } from "@/components/field";
+import { saveGroup } from "@/server/schedules";
+
+export function GroupForm({ g, activities, readOnly }: { g?: ActivityGroup; activities: Activity[]; readOnly?: boolean }) {
+  const levels = [...new Set(activities.flatMap((a) => a.studentLevels))];
+  return (
+    <ActionForm action={saveGroup.bind(null, g?.id ?? null)} submit={readOnly ? null : "Guardar"} className="card grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <fieldset disabled={readOnly} className="contents">
+        <Field label="Área">
+          <select className="input" name="activityId" defaultValue={g?.activityId}>{activities.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+        </Field>
+        <Field label="Nombre del grupo" className="lg:col-span-2"><input className="input" name="name" defaultValue={g?.name} required placeholder="ej. Ski Infantil Intermedio" /></Field>
+        <Field label="Nivel">
+          <select className="input" name="level" defaultValue={g?.level ?? ""}><option value="">—</option>{levels.map((l) => <option key={l}>{l}</option>)}</select>
+        </Field>
+        <Field label="Edad mín."><input className="input" type="number" name="ageMin" defaultValue={g?.ageMin ?? ""} /></Field>
+        <Field label="Edad máx."><input className="input" type="number" name="ageMax" defaultValue={g?.ageMax ?? ""} /></Field>
+        <Field label="Cupo"><input className="input" type="number" name="capacity" defaultValue={g?.capacity ?? ""} /></Field>
+        <Field label="Temporada"><input className="input" name="season" defaultValue={g?.season ?? ""} placeholder="Invierno 2026" /></Field>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="membersOnly" defaultChecked={g?.membersOnly ?? false} /> Sólo socios</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={g?.active ?? true} /> Activo</label>
+      </fieldset>
+    </ActionForm>
+  );
+}

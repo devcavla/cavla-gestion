@@ -1,0 +1,410 @@
+// CAVLA – Club Andino Villa La Angostura · Backoffice / ERP
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"] // debian = imagen Docker node:22-slim
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Seguridad: usuarios, roles, permisos ─────────────────────────
+
+model User {
+  id             String     @id @default(cuid())
+  email          String     @unique
+  name           String
+  passwordHash   String
+  active         Boolean    @default(true)
+  roleId         String
+  role           Role       @relation(fields: [roleId], references: [id])
+  // Si el usuario es socio, se vincula a su ficha para el portal de socios
+  memberId       String?    @unique
+  member         Member?    @relation(fields: [memberId], references: [id])
+  // Alcance por área: si está vacío, ve todas; si no, sólo las actividades indicadas
+  activityScopes Activity[] @relation("UserActivityScope")
+  failedLogins   Int        @default(0)
+  lockedUntil    DateTime?
+  lastLoginAt    DateTime?
+  sessionVersion Int        @default(0) // incrementar invalida sesiones activas
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  auditLogs      AuditLog[]
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  key         String   @unique // ADMIN, COORDINADOR, ADMINISTRATIVO, PORTERIA, SOCIO...
+  name        String
+  description String?
+  permissions String[] // ver src/lib/permissions.ts
+  system      Boolean  @default(false) // los roles de sistema no se borran
+  users       User[]
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String // ej: booking.confirm, user.create
+  entity    String
+  entityId  String?
+  data      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+// ───────────────────────── Áreas / actividades ─────────────────────────
+
+model Activity {
+  id            String   @id @default(cuid())
+  slug          String   @unique // esqui, nautica, andinismo, escalada, funcional, parkour, refugio, colonia, barlovento
+  name          String
+  description   String?
+  color         String   @default("#3050B0")
+  // Niveles/certificaciones propios del área (ej. ski: "AADIDES Nivel 1", "Nivel 2", "Nivel 3")
+  staffLevels   String[]
+  // Niveles de alumnos (ej. ski: "Iniciante", "Intermedio", "Avanzado", "Competencia")
+  studentLevels String[]
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  staff       StaffActivity[]
+  groups      ActivityGroup[]
+  facilities  Facility[]
+  scopedUsers User[]          @relation("UserActivityScope")
+}
+
+// ───────────────────────── Personal (profesores, instructores, guías) ─────────────────────────
+
+model Staff {
+  id               String    @id @default(cuid())
+  firstName        String
+  lastName         String
+  dni              String?   @unique
+  email            String?
+  phone            String?
+  birthDate        DateTime?
+  address          String?
+  emergencyContact String?
+  notes            String?
+  active           Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  activities StaffActivity[]
+  slots      ScheduleSlot[]
+}
+
+// Ficha unificada del profesor dentro de un área (nivel, certificación, vencimientos)
+model StaffActivity {
+  id                  String    @id @default(cuid())
+  staffId             String
+  staff               Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  activityId          String
+  activity            Activity  @relation(fields: [activityId], references: [id])
+  role                String    @default("Profesor") // Profesor, Coordinador, Ayudante, Guía
+  level               String? // uno de Activity.staffLevels
+  certification       String? // nº / entidad emisora
+  certificationExpiry DateTime?
+  insuranceExpiry     DateTime? // seguro / ART
+  hourlyRate          Decimal?  @db.Decimal(12, 2)
+  since               DateTime?
+  notes               String?
+
+  @@unique([staffId, activityId])
+}
+
+// ───────────────────────── Socios (CRM) ─────────────────────────
+
+enum MemberStatus {
+  ACTIVO
+  MOROSO
+  SUSPENDIDO
+  BAJA
+}
+
+model Member {
+  id        String       @id @default(cuid())
+  number    Int          @unique // nº de socio
+  firstName String
+  lastName  String
+  dni       String       @unique
+  email     String?
+  phone     String?
+  birthDate DateTime?
+  category  String       @default("Activo") // Activo, Cadete, Menor, Familiar, Vitalicio...
+  status    MemberStatus @default(ACTIVO)
+  // Grupo familiar: el titular agrupa a los adherentes
+  holderId  String?
+  holder    Member?      @relation("Family", fields: [holderId], references: [id])
+  family    Member[]     @relation("Family")
+  notes     String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user        User?
+  enrollments Enrollment[]
+  bookings    Booking[]
+}
+
+// ───────────────────────── Grupos / clases y horarios ─────────────────────────
+
+model ActivityGroup {
+  id          String   @id @default(cuid())
+  activityId  String
+  activity    Activity @relation(fields: [activityId], references: [id])
+  name        String // ej. "Ski Infantil Intermedio"
+  level       String? // uno de Activity.studentLevels
+  ageMin      Int?
+  ageMax      Int?
+  capacity    Int?
+  membersOnly Boolean  @default(false)
+  season      String? // ej. "Invierno 2026"
+  active      Boolean  @default(true)
+
+  slots       ScheduleSlot[]
+  enrollments Enrollment[]
+}
+
+model ScheduleSlot {
+  id        String        @id @default(cuid())
+  groupId   String
+  group     ActivityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  dayOfWeek Int // 0=domingo … 6=sábado
+  startTime String // "HH:MM"
+  endTime   String
+  location  String? // SUM, Cerro Bayo, Muelle...
+  staffId   String?
+  staff     Staff?        @relation(fields: [staffId], references: [id])
+}
+
+model Enrollment {
+  id        String        @id @default(cuid())
+  groupId   String
+  group     ActivityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member        @relation(fields: [memberId], references: [id])
+  createdAt DateTime      @default(now())
+
+  @@unique([groupId, memberId])
+}
+
+// ───────────────────────── Instalaciones reservables (Refugio Dormilón, Barlovento) ─────────────────────────
+
+enum FacilityKind {
+  LODGING // alojamiento por noche con cupo de camas (Refugio Dormilón)
+  DAY_USE // uso diurno: ingreso por persona + unidades numeradas por día (Barlovento: parcelas/parrillas)
+}
+
+model Facility {
+  id            String       @id @default(cuid())
+  slug          String       @unique
+  name          String
+  kind          FacilityKind
+  activityId    String?
+  activity      Activity?    @relation(fields: [activityId], references: [id])
+  description   String?
+  capacity      Int // LODGING: camas; DAY_USE: personas máximas por día
+  maxNights     Int? // LODGING
+  publicBooking Boolean      @default(true) // visible para no socios
+  active        Boolean      @default(true)
+
+  units     Unit[]
+  rates     Rate[]
+  bookings  Booking[]
+  blackouts Blackout[]
+}
+
+// Unidad numerada (parcela de Barlovento, eventualmente habitación del refugio)
+model Unit {
+  id          String   @id @default(cuid())
+  facilityId  String
+  facility    Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  number      Int
+  label       String? // ej. "Parcela 12 – costa"
+  hasGrill    Boolean  @default(false)
+  maxPeople   Int?
+  membersOnly Boolean  @default(false)
+  active      Boolean  @default(true)
+  notes       String?
+
+  bookings Booking[]
+
+  @@unique([facilityId, number])
+}
+
+enum RateConcept {
+  NIGHT_PER_PERSON // noche por persona (refugio)
+  ENTRY_PER_PERSON // ingreso por persona (Barlovento)
+  UNIT_PER_DAY // parcela por día
+  GRILL_PER_DAY // adicional por uso de parrilla
+}
+
+enum PriceCategory {
+  SOCIO
+  NO_SOCIO
+  MENOR_SOCIO
+  MENOR_NO_SOCIO
+}
+
+model Rate {
+  id         String        @id @default(cuid())
+  facilityId String
+  facility   Facility      @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  concept    RateConcept
+  category   PriceCategory // para UNIT_PER_DAY/GRILL_PER_DAY: SOCIO / NO_SOCIO según titular
+  amount     Decimal       @db.Decimal(12, 2)
+  validFrom  DateTime
+  validTo    DateTime?
+  label      String? // "Temporada alta 2026"
+
+  @@index([facilityId, concept, category])
+}
+
+// Cierres (mantenimiento, temporada cerrada, evento)
+model Blackout {
+  id         String   @id @default(cuid())
+  facilityId String
+  facility   Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  from       DateTime
+  to         DateTime // exclusivo
+  reason     String?
+}
+
+// ───────────────────────── Reservas y pagos ─────────────────────────
+
+enum BookingStatus {
+  PENDING_PAYMENT // retiene cupo hasta holdExpiresAt
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  NO_SHOW
+}
+
+enum BookingChannel {
+  BACKOFFICE
+  PORTAL_SOCIO
+  WEB_PUBLICA
+  PORTERIA // venta en puerta (ingresos Barlovento)
+}
+
+model Booking {
+  id            String         @id @default(cuid())
+  code          String         @unique // código corto legible, ej. DOR-7K2Q9
+  facilityId    String
+  facility      Facility       @relation(fields: [facilityId], references: [id])
+  unitId        String?
+  unit          Unit?          @relation(fields: [unitId], references: [id])
+  checkIn       DateTime // fecha (00:00 local)
+  checkOut      DateTime // exclusivo: LODGING = día de salida; DAY_USE = día siguiente
+  status        BookingStatus  @default(PENDING_PAYMENT)
+  channel       BookingChannel @default(BACKOFFICE)
+  holdExpiresAt DateTime?
+
+  // Titular: socio o persona externa
+  memberId     String?
+  member       Member? @relation(fields: [memberId], references: [id])
+  contactName  String
+  contactEmail String?
+  contactPhone String?
+  contactDni   String?
+
+  // Composición del grupo (define cupo y precio)
+  adultsMember    Int     @default(0)
+  adultsNonMember Int     @default(0)
+  minorsMember    Int     @default(0)
+  minorsNonMember Int     @default(0)
+  useGrill        Boolean @default(false)
+
+  total       Decimal  @db.Decimal(12, 2)
+  paid        Decimal  @default(0) @db.Decimal(12, 2)
+  notes       String?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lines    BookingLine[]
+  guests   Guest[]
+  payments Payment[]
+
+  @@index([facilityId, checkIn, checkOut])
+  @@index([status])
+}
+
+model BookingLine {
+  id          String  @id @default(cuid())
+  bookingId   String
+  booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Int
+  unitPrice   Decimal @db.Decimal(12, 2)
+  subtotal    Decimal @db.Decimal(12, 2)
+}
+
+// Nómina de huéspedes (obligatoria en refugio por seguridad de montaña)
+model Guest {
+  id        String  @id @default(cuid())
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fullName  String
+  dni       String?
+  isMember  Boolean @default(false)
+  isMinor   Boolean @default(false)
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REFUNDED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  EFECTIVO
+  TRANSFERENCIA
+  MERCADOPAGO
+  TARJETA
+  OTRO
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  bookingId     String
+  booking       Booking       @relation(fields: [bookingId], references: [id])
+  provider      String // manual | mercadopago
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  amount        Decimal       @db.Decimal(12, 2)
+  externalId    String?       @unique // id de preferencia/pago del proveedor
+  checkoutUrl   String?
+  raw           Json?
+  receiptFileId String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+// ───────────────────────── Archivos (S3) ─────────────────────────
+
+model FileObject {
+  id           String   @id @default(cuid())
+  key          String   @unique // clave en el bucket
+  filename     String
+  contentType  String
+  size         Int
+  // Asociación polimórfica: staff, member, booking, payment, activity
+  entity       String
+  entityId     String
+  category     String? // certificado, apto médico, DNI, comprobante...
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  @@index([entity, entityId])
+}

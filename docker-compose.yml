@@ -1,0 +1,78 @@
+# Infra local: PostgreSQL + SeaweedFS (S3 compatible, persistente).
+#   docker compose up -d                    → sólo infra (la app corre con `pnpm dev` en tu máquina)
+#   docker compose --profile app up -d --build → todo en Docker: infra + migraciones + app en :3000
+# En producción se puede usar AWS S3 o SeaweedFS en cluster (sólo cambian las variables S3_*).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cavla
+      POSTGRES_PASSWORD: cavla
+      POSTGRES_DB: cavla
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cavla -d cavla"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Object storage S3-compatible, persistente (volumen) y escalable horizontalmente (más volume servers).
+  # Consola/navegador de archivos: http://localhost:8888
+  storage:
+    image: chrislusf/seaweedfs:4.00
+    command: server -dir=/data -volume.max=0 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -filer
+    ports: ["8333:8333", "8888:8888", "9333:9333"]
+    volumes:
+      - storagedata:/data
+      - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Crea el bucket privado (idempotente)
+  storage-init:
+    image: amazon/aws-cli:2.31.0
+    depends_on:
+      storage: { condition: service_healthy }
+    environment:
+      AWS_ACCESS_KEY_ID: cavla
+      AWS_SECRET_ACCESS_KEY: cavla-local-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+          aws --endpoint-url http://storage:8333 s3api head-bucket --bucket cavla-files 2>/dev/null && echo "bucket OK" && exit 0
+          aws --endpoint-url http://storage:8333 s3 mb s3://cavla-files && exit 0
+          sleep 2
+        done
+        exit 1
+
+  migrate:
+    profiles: [app]
+    build: { context: ., target: migrator }
+    env_file: .env
+    environment: &appenv
+      DATABASE_URL: postgresql://cavla:cavla@db:5432/cavla?schema=public
+      S3_ENDPOINT: http://storage:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:8333
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    profiles: [app]
+    build: { context: ., target: runner }
+    env_file: .env
+    environment: *appenv
+    ports: ["3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  storagedata:

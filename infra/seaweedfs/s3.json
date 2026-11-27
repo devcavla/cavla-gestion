@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "cavla-app",
+      "credentials": [{ "accessKey": "cavla", "secretKey": "cavla-local-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

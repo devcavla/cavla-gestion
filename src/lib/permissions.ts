@@ -1,0 +1,60 @@
+// Catálogo de permisos. Los roles guardan un subconjunto; ADMIN tiene "*".
+export const PERMISSIONS = {
+  "users.manage": "Gestionar usuarios y roles",
+  "audit.read": "Ver auditoría",
+  "activities.manage": "Configurar áreas/actividades",
+  "staff.read": "Ver profesores e instructores",
+  "staff.manage": "Editar profesores e instructores",
+  "members.read": "Ver socios",
+  "members.manage": "Editar socios",
+  "members.files": "Documentación sensible de socios (DNI, apto médico)",
+  "schedules.read": "Ver grupos y horarios",
+  "schedules.manage": "Editar grupos y horarios",
+  "facilities.manage": "Configurar instalaciones, unidades y tarifas",
+  "bookings.read": "Ver reservas",
+  "bookings.manage": "Crear/modificar reservas y check-in",
+  "payments.manage": "Registrar pagos y reintegros",
+  "files.upload": "Subir archivos",
+} as const;
+
+export type Permission = keyof typeof PERMISSIONS;
+
+export function can(perms: string[], p: Permission) {
+  return perms.includes("*") || perms.includes(p);
+}
+
+/** Anti-escalada: sólo se pueden otorgar permisos que uno ya tiene ("*" sólo lo otorga "*"). */
+export function canGrant(actor: string[], perms: string[]) {
+  if (actor.includes("*")) return true;
+  return perms.every((p) => p !== "*" && actor.includes(p));
+}
+
+/** Alcance: un actor limitado a áreas sólo puede otorgar un subconjunto NO vacío de sus áreas. */
+export function canGrantScopes(actorScopes: string[] | undefined, scopes: string[]) {
+  if (!actorScopes) return true;
+  return scopes.length > 0 && scopes.every((s) => actorScopes.includes(s));
+}
+
+// Roles por defecto (el seed los crea; luego se editan desde el backoffice)
+export const DEFAULT_ROLES: { key: string; name: string; description: string; permissions: string[] }[] = [
+  { key: "ADMIN", name: "Administrador", description: "Acceso total", permissions: ["*"] },
+  {
+    key: "COORDINADOR",
+    name: "Coordinador de área",
+    description: "Gestiona profesores, grupos y horarios de sus áreas asignadas",
+    permissions: ["staff.read", "staff.manage", "schedules.read", "schedules.manage", "members.read", "files.upload"],
+  },
+  {
+    key: "ADMINISTRATIVO",
+    name: "Administración / Secretaría",
+    description: "Socios, reservas y pagos",
+    permissions: ["members.read", "members.manage", "members.files", "bookings.read", "bookings.manage", "payments.manage", "schedules.read", "staff.read", "files.upload"],
+  },
+  {
+    key: "PORTERIA",
+    name: "Portería Barlovento / Refugio",
+    description: "Venta de ingresos, check-in y consulta de reservas",
+    permissions: ["bookings.read", "bookings.manage", "payments.manage", "members.read"],
+  },
+  { key: "SOCIO", name: "Socio", description: "Acceso al portal de socios", permissions: [] },
+];

@@ -202,6 +202,30 @@ async function main() {
       }
     }
   }
+  // ───── Lo que venimos haciendo ─────
+  if ((await db.clubUpdate.count()) === 0) {
+    const ago = (n: number) => { const t = new Date(Date.now() - n * 86400000); return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())); };
+    await db.clubUpdate.createMany({
+      data: [
+        {
+          title: "Ampliación de la Sede Centro", status: "EN_CURSO", happenedAt: ago(6), activityId: act["sede-centro"].id, order: 1,
+          summary: "Avanza la obra de ampliación del SUM.",
+          body: "Estamos ampliando la Sede Centro para ganar espacio en el SUM y mejorar los vestuarios. Subimos fotos del avance.",
+        },
+        {
+          title: "Mejoras en el Náutico: amarras y puesta a punto", status: "EN_CURSO", happenedAt: ago(13), activityId: act.nautica.id, order: 2,
+          summary: "Renovación de amarras y puesta en general de la sede.",
+          body: "Se renovaron amarras del fondeadero y se hizo una puesta a punto general de la Sede Náutica: muelle, rampa y sector de guardado.",
+        },
+        {
+          title: "Mejoras en Barlovento", status: "EN_CURSO", happenedAt: ago(20), activityId: act.barlovento.id, order: 3,
+          summary: "Puesta a punto de parcelas y parrillas antes de la temporada.",
+          body: "Trabajos de mantenimiento en las parcelas, reparación de parrillas y mejoras en los accesos y la cartelería.",
+        },
+      ],
+    });
+  }
+
   // ───── Beneficios y eventos de ejemplo ─────
   if ((await db.benefit.count()) === 0) {
     await db.benefit.createMany({

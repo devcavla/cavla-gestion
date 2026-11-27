@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
-import { saveClubInfo, uploadStatute, addPhoto, savePhoto, deletePhoto } from "@/server/club";
+import { saveClubInfo, uploadStatute, uploadCover, addPhoto, savePhoto, deletePhoto } from "@/server/club";
 import { saveBrioInfo } from "@/server/community";
 
 /* eslint-disable @next/next/no-img-element -- imágenes privadas servidas por URL firmada */
@@ -36,6 +36,15 @@ export default async function AdminClub() {
         <Field label="Sitio web"><input className="input" name="website" defaultValue={info?.website ?? ""} /></Field>
         <Field label="Horarios de secretaría (uno por línea)" className="sm:col-span-2 lg:col-span-3"><textarea className="input" name="officeHours" rows={3} defaultValue={info?.officeHours ?? ""} /></Field>
         <Field label="Reseña / historia" className="sm:col-span-2 lg:col-span-3"><textarea className="input" name="about" rows={5} defaultValue={info?.about ?? ""} /></Field>
+      </ActionForm>
+
+      <ActionForm action={uploadCover} submit="Subir portada" className="card flex flex-wrap items-end gap-3">
+        <div className="flex-1 min-w-52">
+          <h2 className="h2">Foto de portada</h2>
+          <p className="text-xs text-muted">Es la imagen grande que ve el socio al entrar a su portal. Si no cargás ninguna, se usa la primera foto histórica.</p>
+          {info?.coverFileId && <img src={`/api/files/${info.coverFileId}`} alt="Portada" className="mt-2 h-24 rounded-lg object-cover" />}
+        </div>
+        <input className="text-sm" type="file" name="file" accept="image/jpeg,image/png,image/webp" required />
       </ActionForm>
 
       <ActionForm action={saveBrioInfo} className="card grid sm:grid-cols-3 gap-3">

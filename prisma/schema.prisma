@@ -82,6 +82,7 @@ model Activity {
   scopedUsers   User[]          @relation("UserActivityScope")
   budgets       Budget[]
   clubEvents    ClubEvent[]
+  clubUpdates   ClubUpdate[]
 }
 
 // ───────────────────────── Personal (profesores, instructores, guías) ─────────────────────────
@@ -734,6 +735,7 @@ model ClubInfo {
   website       String?
   officeHours   String? // horarios de secretaría, una línea por renglón
   about         String? // reseña / historia
+  coverFileId   String? // foto de portada del portal del socio
   statuteFileId String? // estatuto en PDF
   /// Sistema del club donde se gestionan cuotas y pagos. El sistema NO maneja dinero de socios:
   /// sólo enlaza y explica de dónde sale la información.
@@ -940,4 +942,44 @@ model EventSignup {
 
   @@unique([eventId, memberId])
   @@index([eventId, status])
+}
+
+// ───────────────────────── "Lo que venimos haciendo" ─────────────────────────
+
+enum UpdateStatus {
+  PLANIFICADO
+  EN_CURSO
+  TERMINADO
+}
+
+/// Avances y obras del club que se le cuentan al socio, con fotos.
+model ClubUpdate {
+  id          String       @id @default(cuid())
+  title       String
+  summary     String? // bajada corta
+  body        String? // detalle
+  activityId  String?
+  activity    Activity?    @relation(fields: [activityId], references: [id])
+  status      UpdateStatus @default(EN_CURSO)
+  happenedAt  DateTime // fecha del avance, para el resumen del mes
+  published   Boolean      @default(true)
+  order       Int          @default(0)
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  photos ClubUpdatePhoto[]
+
+  @@index([published, happenedAt])
+}
+
+model ClubUpdatePhoto {
+  id       String     @id @default(cuid())
+  updateId String
+  update   ClubUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  fileId   String
+  caption  String?
+  order    Int        @default(0)
+
+  @@index([updateId, order])
 }

@@ -71,6 +71,21 @@ export async function uploadStatute(_: ActionState, fd: FormData) {
   });
 }
 
+/** Foto de portada del portal del socio */
+export async function uploadCover(_: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("club.manage", { action: true });
+    const file = fd.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new UserError("Elegí una imagen");
+    const fo = await upload(file, "Portada", u.id, true);
+    await db.clubInfo.upsert({ where: { id: CLUB_ID }, create: { id: CLUB_ID, coverFileId: fo.id }, update: { coverFileId: fo.id } });
+    await audit(u.id, "club.cover_upload", "ClubInfo", CLUB_ID);
+    revalidatePath("/admin/club");
+    revalidatePath("/socios");
+    return "Portada actualizada";
+  });
+}
+
 export async function addPhoto(_: ActionState, fd: FormData) {
   return run(async () => {
     const u = await requirePermission("club.manage", { action: true });

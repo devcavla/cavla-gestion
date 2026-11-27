@@ -300,6 +300,16 @@ Las boyas se asignan **por temporada** (no por día) a un socio y su embarcació
 - **Próximos eventos** (`/socios/eventos`): asambleas, fiestas, competencias y jornadas de trabajo, con la convocatoria **"necesitamos tu ayuda, ¡sumate!"**. El socio elige en qué puede ayudar y queda anotado; el club ve y confirma la lista en `/admin/eventos`. Si el evento está vinculado a una instalación, aparece el botón para reservarla.
 - **Cuotas y pagos** (`/socios/pagos`): explica que el estado de cuenta y las cuotas se gestionan en **Brio**, el sistema del club, con el enlace para entrar. **Este sistema no gestiona dinero de socios:** no cobra cuotas, no las genera ni guarda datos de tarjetas. Lo único que se paga acá son las reservas, y eso queda aclarado en la misma pantalla.
 
+### "Lo que venimos haciendo"
+
+En `/socios/novedades` el socio ve en qué está trabajando el club:
+
+- **Resumen del mes armado solo** con datos del sistema: reservas confirmadas, personas en los refugios, clases dictadas, eventos, socios que se ofrecieron a ayudar, boyas asignadas y socios nuevos. Sólo muestra los números que existen.
+- **Avances y obras** cargados desde `/admin/novedades`, con estado (planificado, en curso, terminado), área, fecha y **varias fotos por avance**, cada una con su epígrafe. Lo del último mes va arriba y lo anterior queda abajo.
+- Un coordinador sólo publica avances de sus áreas.
+
+El portal del socio abre con una **foto de portada** del club, que se sube en `/admin/club`. Si no hay ninguna cargada, usa la primera foto histórica y, si tampoco hay, el logo sobre el degradé institucional.
+
 ### Pendientes
 
 Hay un único cálculo de tareas pendientes (`src/lib/pending.ts`), filtrado por el rol y el área de cada usuario. Se muestra en tres lugares:

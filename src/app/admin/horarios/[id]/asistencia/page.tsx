@@ -35,12 +35,17 @@ export default async function AttendancePage({ params, searchParams }: { params:
       <h1 className="h1">Asistencia · {g.activity.name} · {g.name}</h1>
       {!g.activity.tracksAttendance && <p className="card text-sm">Esta área no lleva asistencia (se activa en Áreas).</p>}
 
+      {/* El selector de fecha va fuera del formulario de asistencia: un <form> no puede contener otro */}
+      <form className="card flex flex-wrap items-center gap-3">
+        <label className="text-xs text-muted">Fecha de la clase
+          <input className="input w-auto" type="date" name="fecha" defaultValue={dateStr} max={arDay(new Date()).toISOString().slice(0, 10)} />
+        </label>
+        <button className="btn btn-ghost btn-sm">Cambiar fecha</button>
+        <span className="text-sm text-muted">{DAYS[date.getUTCDay()]}{hasClass ? "" : " · no hay clase programada este día"}{current ? " · ya tomada, podés corregirla" : ""}</span>
+      </form>
+
       {canTake && (
         <ActionForm action={saveAttendance.bind(null, g.id)} submit="Guardar asistencia" className="card space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <form className="contents"><input className="input w-auto" type="date" name="fecha" defaultValue={dateStr} max={arDay(new Date()).toISOString().slice(0, 10)} /><button className="btn btn-ghost btn-sm">Cambiar fecha</button></form>
-            <span className="text-sm text-muted">{DAYS[date.getUTCDay()]}{hasClass ? "" : " · (no hay clase programada este día)"}{current ? " · ya tomada, podés corregirla" : ""}</span>
-          </div>
           <input type="hidden" name="date" value={dateStr} />
           <ul className="divide-y divide-border">
             {g.enrollments.map((e) => (

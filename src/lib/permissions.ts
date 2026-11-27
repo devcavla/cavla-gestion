@@ -19,7 +19,9 @@ export const PERMISSIONS = {
   "payments.manage": "Registrar pagos y reintegros",
   "finance.read": "Ver la caja y los reportes económicos",
   "finance.manage": "Cargar y anular movimientos de caja",
+  "budget.approve": "Aprobar y cerrar presupuestos anuales",
   "files.upload": "Subir archivos",
+  "club.manage": "Editar los datos institucionales, el estatuto y las fotos",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -59,13 +61,13 @@ export const DEFAULT_ROLES: { key: string; name: string; description: string; pe
     key: "TESORERIA",
     name: "Tesorería",
     description: "Caja: ingresos, egresos, cuentas y reportes económicos",
-    permissions: ["finance.read", "finance.manage", "bookings.read", "payments.manage", "members.read", "inventory.read", "files.upload"],
+    permissions: ["finance.read", "finance.manage", "budget.approve", "bookings.read", "payments.manage", "members.read", "inventory.read", "files.upload"],
   },
   {
     key: "ADMINISTRATIVO",
     name: "Administración / Secretaría",
     description: "Socios, reservas y pagos",
-    permissions: ["members.read", "members.manage", "members.files", "bookings.read", "bookings.manage", "payments.manage", "schedules.read", "staff.read", "inventory.read", "finance.read", "files.upload"],
+    permissions: ["members.read", "members.manage", "members.files", "bookings.read", "bookings.manage", "payments.manage", "schedules.read", "staff.read", "inventory.read", "finance.read", "club.manage", "files.upload"],
   },
   {
     key: "RESERVAS",

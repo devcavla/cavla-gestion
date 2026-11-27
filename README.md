@@ -261,6 +261,19 @@ Rol **Tesorería** (`finance.read` / `finance.manage`). Secretaría ve la caja p
 
 Es **caja de gestión, no contabilidad**: no lleva asientos ni partida doble. Da los números para que la comisión sepa cuánto entra y sale, y por dónde.
 
+### Presupuesto anual por área
+
+Cada área arma su presupuesto del año (`/admin/caja/presupuesto`) y la comisión lo aprueba:
+
+- **Partidas** por categoría de ingreso y de egreso. Al crear el presupuesto de un año se copian las partidas del anterior para ajustarlas.
+- **Estados:** borrador → aprobado (con el acta de la comisión) → cerrado. Un presupuesto aprobado no se edita; para cambiarlo hay que volverlo a borrador, y queda en la auditoría.
+- **Ejecutado contra presupuestado**, con el avance de cada partida, cuánto queda disponible y qué partidas se excedieron. También muestra los gastos en categorías **que el presupuesto no previó**.
+- **Gastos preaprobados:** cada presupuesto define un monto hasta el cual los gastos del área quedan autorizados de antemano. Un gasto por encima queda **esperando a la comisión directiva** y, hasta que lo aprueben, **no afecta el saldo de caja ni consume presupuesto**. Un gasto rechazado tampoco.
+
+### El club (para los socios)
+
+En `/socios/club` los socios encuentran el **estatuto** en PDF, los datos de contacto y horarios de secretaría, cómo llegar, y una **galería de fotos institucionales e históricas**. Todo se carga desde `/admin/club`. Al subir un estatuto nuevo, el anterior queda archivado.
+
 ### Pendientes
 
 Hay un único cálculo de tareas pendientes (`src/lib/pending.ts`), filtrado por el rol y el área de cada usuario. Se muestra en tres lugares:
@@ -367,7 +380,7 @@ pnpm test
 ```
 
 - **Unitarios** (`pnpm test`, 146 tests). **No necesitan Docker ni DB**: la base y S3 se mockean, y se ejecutan las server actions reales.
-- **Integración** (`pnpm test:int`, requiere `pnpm infra:up`). Corren contra Postgres real: concurrencia y sobreventa, DNI duplicado, precio de socio, superposición de parcelas, turnos de rampa y de la cancha de vóley.
+- **Integración** (`pnpm test:int`, 11 tests, requiere `pnpm infra:up`). Corren contra Postgres real: presupuesto y autorización de gastos, concurrencia y sobreventa, DNI duplicado, precio de socio, superposición de parcelas, turnos de rampa y de la cancha de vóley.
 
 Archivos de tests:
 

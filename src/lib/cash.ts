@@ -77,10 +77,13 @@ export function cashScopeWhere(u: CurrentUser): Prisma.CashMovementWhereInput {
 
 export type Totals = { ingresos: number; egresos: number; saldo: number };
 
+/** Un gasto esperando autorización (o rechazado) todavía no movió plata: no suma a saldos ni totales */
+export const EFFECTIVE: Prisma.CashMovementWhereInput = { voidedAt: null, approval: { in: ["AUTOMATICA", "APROBADA"] } };
+
 export async function totalsFor(where: Prisma.CashMovementWhereInput): Promise<Totals> {
   const rows = await db.cashMovement.groupBy({
     by: ["direction"],
-    where: { ...where, voidedAt: null },
+    where: { ...where, ...EFFECTIVE },
     _sum: { amount: true },
   });
   const get = (d: string) => Number(rows.find((r) => r.direction === d)?._sum.amount ?? 0);
@@ -93,7 +96,7 @@ export async function totalsFor(where: Prisma.CashMovementWhereInput): Promise<T
 export async function accountBalances() {
   const [accounts, rows] = await Promise.all([
     db.cashAccount.findMany({ where: { active: true }, orderBy: { order: "asc" } }),
-    db.cashMovement.groupBy({ by: ["accountId", "direction"], where: { voidedAt: null }, _sum: { amount: true } }),
+    db.cashMovement.groupBy({ by: ["accountId", "direction"], where: EFFECTIVE, _sum: { amount: true } }),
   ]);
   return accounts.map((a) => {
     const sum = (d: string) => Number(rows.find((r) => r.accountId === a.id && r.direction === d)?._sum.amount ?? 0);

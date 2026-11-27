@@ -1,0 +1,2 @@
+-- CreateEnum
+CREATE TYPE "ApprovalState" AS ENUM ('AUTOMATICA', 'PENDIENTE', 'APROBADA', 'RECHAZADA');

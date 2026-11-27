@@ -302,6 +302,29 @@ async function main() {
     await db.cashCategory.upsert({ where: { key }, update: {}, create: { key, name, direction, system: true, order: i } });
   }
 
+  // ───── Datos institucionales (del sitio público cavla.com.ar) ─────
+  await db.clubInfo.upsert({
+    where: { id: "club" },
+    update: {},
+    create: {
+      id: "club",
+      name: "Club Andino Villa La Angostura",
+      shortName: "CAVLA",
+      foundedYear: 1974,
+      motto: "Incentivando al deporte",
+      address: "Las Frutillas 47, Villa La Angostura, Neuquén",
+      lat: -40.7676266,
+      lng: -71.646652,
+      email: "cavla@cavla.com.ar",
+      instagram: "https://www.instagram.com/clubandinovla/",
+      facebook: "https://www.facebook.com/people/Club-Andino-Villa-La-Angostura/100063542053140/",
+      website: "https://cavla.com.ar/",
+      whatsapp: "+54 9 2944 127158",
+      officeHours: "Completar los horarios de atención de secretaría.",
+      about: "El Club Andino Villa La Angostura nuclea desde 1974 las actividades de montaña, náutica y deportivas de la Villa.",
+    },
+  });
+
   console.log(`Seed OK. Admin: ${email}`);
 }
 

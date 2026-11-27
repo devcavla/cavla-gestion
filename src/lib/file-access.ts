@@ -14,6 +14,8 @@ const ENTITIES = {
   CashMovement: { read: "finance.read", write: "finance.manage", path: () => `/admin/caja` },
   // Imagen aérea de Barlovento: la ve cualquier usuario logueado (socios incluidos) para elegir parcela
   Facility: { read: "any-user", write: "facilities.manage", path: () => `/admin/reservas/configuracion` },
+  // Estatuto y fotos del club: los ve cualquier socio desde su portal
+  Club: { read: "any-user", write: "club.manage", path: () => `/admin/club` },
 } satisfies Record<string, Rule>;
 export type FileEntity = keyof typeof ENTITIES;
 

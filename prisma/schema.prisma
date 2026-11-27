@@ -80,6 +80,7 @@ model Activity {
   inventory     InventoryItem[]
   cashMovements CashMovement[]
   scopedUsers   User[]          @relation("UserActivityScope")
+  budgets       Budget[]
 }
 
 // ───────────────────────── Personal (profesores, instructores, guías) ─────────────────────────
@@ -659,7 +660,8 @@ model CashCategory {
   active    Boolean           @default(true)
   order     Int               @default(0)
 
-  movements CashMovement[]
+  movements   CashMovement[]
+  budgetLines BudgetLine[]
 }
 
 /// Movimiento de caja. Los de reservas se generan solos al aprobarse un pago.
@@ -688,12 +690,110 @@ model CashMovement {
   receiptFileId String?
   notes         String?
   createdById   String?
-  createdAt     DateTime  @default(now())
-  voidedAt      DateTime?
-  voidReason    String?
-  voidedById    String?
+  createdAt     DateTime @default(now())
+
+  // Autorización del gasto contra el presupuesto del área
+  approval     ApprovalState @default(AUTOMATICA)
+  approvalNote String?
+  approvedAt   DateTime?
+  approvedById String?
+
+  voidedAt   DateTime?
+  voidReason String?
+  voidedById String?
 
   @@index([date, direction])
   @@index([activityId, date])
   @@index([accountId, date])
+}
+
+// ───────────────────────── El club (institucional) ─────────────────────────
+
+/// Datos institucionales. Una sola fila (id = "club").
+model ClubInfo {
+  id            String   @id @default("club")
+  name          String   @default("Club Andino Villa La Angostura")
+  shortName     String   @default("CAVLA")
+  foundedYear   Int?
+  motto         String?
+  address       String?
+  lat           Float?
+  lng           Float?
+  phone         String?
+  whatsapp      String?
+  email         String?
+  instagram     String?
+  facebook      String?
+  website       String?
+  officeHours   String? // horarios de secretaría, una línea por renglón
+  about         String? // reseña / historia
+  statuteFileId String? // estatuto en PDF
+  updatedAt     DateTime @updatedAt
+}
+
+/// Fotos institucionales e históricas que ven los socios en su portal.
+model ClubPhoto {
+  id        String   @id @default(cuid())
+  fileId    String // FileObject (entity = "Club")
+  title     String
+  year      Int?
+  caption   String?
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([active, order])
+}
+
+// ───────────────────────── Presupuesto anual por área ─────────────────────────
+
+enum BudgetStatus {
+  BORRADOR // se está armando, se puede editar
+  APROBADO // aprobado por la comisión: queda como referencia del año
+  CERRADO // ejercicio terminado
+}
+
+/// Un presupuesto por año y por área (activityId null = general del club).
+model Budget {
+  id               String       @id @default(cuid())
+  year             Int
+  activityId       String?
+  activity         Activity?    @relation(fields: [activityId], references: [id])
+  status           BudgetStatus @default(BORRADOR)
+  /// Hasta este monto un gasto queda aprobado de antemano; por encima lo aprueba la comisión.
+  /// null = sin control de autorización.
+  autoApproveLimit Decimal?     @db.Decimal(12, 2)
+  notes            String?
+  approvedAt       DateTime?
+  approvedBy       String? // acta / reunión de comisión que lo aprobó
+  approvedById     String?
+  createdById      String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  lines BudgetLine[]
+
+  @@unique([year, activityId])
+  @@index([year])
+}
+
+/// Monto anual presupuestado para una categoría (de ingreso o de egreso).
+model BudgetLine {
+  id         String       @id @default(cuid())
+  budgetId   String
+  budget     Budget       @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   CashCategory @relation(fields: [categoryId], references: [id])
+  amount     Decimal      @db.Decimal(12, 2)
+  notes      String?
+
+  @@unique([budgetId, categoryId])
+}
+
+/// Estado de autorización de un gasto frente al presupuesto del área.
+enum ApprovalState {
+  AUTOMATICA // por debajo del monto que el presupuesto aprueba de antemano
+  PENDIENTE // supera el monto: espera a la comisión directiva
+  APROBADA
+  RECHAZADA
 }

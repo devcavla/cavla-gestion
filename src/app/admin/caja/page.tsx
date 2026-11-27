@@ -5,7 +5,7 @@ import { requirePermission, hasPerm, scopedActivityIds } from "@/lib/session";
 import { cashScopeWhere, totalsFor, accountBalances } from "@/lib/cash";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
-import { saveMovement, voidMovement } from "@/server/cash";
+import { saveMovement, voidMovement, decideApproval } from "@/server/cash";
 import { displayDay, parseDay, addDays, money } from "@/lib/dates";
 import { arDay } from "@/lib/booking/rules";
 import { CajaTabs, Money } from "./tabs";
@@ -18,6 +18,7 @@ export default async function Caja({ searchParams }: { searchParams: Promise<{ t
   const p = Math.max(1, Number(sp.page) || 1);
   const scope = scopedActivityIds(u);
   const manage = hasPerm(u, "finance.manage");
+  const canApprove = hasPerm(u, "budget.approve");
 
   const today = arDay(new Date());
   const firstOfMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
@@ -132,8 +133,23 @@ export default async function Caja({ searchParams }: { searchParams: Promise<{ t
                   <td className="text-xs">{m.category.name}</td>
                   <td className="text-xs">{m.activity ? <span className="badge" style={{ background: `${m.activity.color}1a`, color: m.activity.color }}>{m.activity.name}</span> : "—"}</td>
                   <td className="text-xs">{m.account.name}</td>
-                  <td className="text-right whitespace-nowrap font-medium"><Money v={Number(m.amount)} sign={out ? "-" : "+"} /></td>
-                  <td>{manage && !m.voidedAt && (
+                  <td className="text-right whitespace-nowrap font-medium">
+                    <Money v={Number(m.amount)} sign={out ? "-" : "+"} />
+                    {m.approval === "PENDIENTE" && <div className="text-[11px] text-accent no-underline">A aprobar por comisión</div>}
+                    {m.approval === "APROBADA" && <div className="text-[11px] text-ok no-underline">Aprobado por comisión</div>}
+                    {m.approval === "RECHAZADA" && <div className="text-[11px] text-danger no-underline">Rechazado: {m.approvalNote}</div>}
+                  </td>
+                  <td>{canApprove && m.approval === "PENDIENTE" && !m.voidedAt && (
+                    <div className="flex flex-wrap gap-1 items-end">
+                      <ActionForm action={decideApproval.bind(null, m.id, true)} submit="Aprobar" submitClass="btn btn-sm" className="inline-flex gap-1 items-end">
+                        <input className="input w-28" name="note" placeholder="Acta" />
+                      </ActionForm>
+                      <ActionForm action={decideApproval.bind(null, m.id, false)} submit="Rechazar" submitClass="btn btn-danger btn-sm" confirm="¿Rechazar el gasto?" className="inline-flex gap-1 items-end">
+                        <input className="input w-28" name="note" placeholder="Motivo" />
+                      </ActionForm>
+                    </div>
+                  )}
+                  {manage && !m.voidedAt && m.approval !== "PENDIENTE" && (
                     <ActionForm action={voidMovement.bind(null, m.id)} submit="Anular" submitClass="btn btn-danger btn-sm" confirm="¿Anular el movimiento? Queda registrado, no se borra." className="flex gap-1 items-end">
                       <input className="input w-36" name="reason" placeholder="Motivo" />
                     </ActionForm>

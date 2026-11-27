@@ -10,6 +10,7 @@ import { parseDay } from "@/lib/dates";
 import { assertActivityInScope } from "@/lib/scope";
 import { sniff } from "@/lib/sniff";
 import { putObject, MAX_FILE_BYTES } from "@/lib/s3";
+import { needsApproval, remainingFor } from "@/lib/budget";
 
 const movementSchema = z.object({
   date: z.string(),
@@ -57,9 +58,14 @@ export async function saveMovement(_: ActionState, fd: FormData) {
       receiptFileId = fo.id;
     }
 
+    // Los egresos por encima del monto que el presupuesto autoriza quedan a la espera de la comisión
+    const date = parseDay(d.date);
+    const approval = d.direction === "EGRESO" && (await needsApproval(date.getUTCFullYear(), d.activityId ?? null, d.amount)).needs ? "PENDIENTE" : "AUTOMATICA";
+
     const mv = await db.cashMovement.create({
       data: {
-        date: parseDay(d.date),
+        date,
+        approval,
         direction: d.direction,
         amount: d.amount,
         concept: d.concept,
@@ -73,8 +79,13 @@ export async function saveMovement(_: ActionState, fd: FormData) {
       },
     });
     if (receiptFileId) await db.fileObject.update({ where: { id: receiptFileId }, data: { entityId: mv.id } });
-    await audit(u.id, `cash.${d.direction.toLowerCase()}`, "CashMovement", mv.id, { amount: d.amount, concept: d.concept });
+    await audit(u.id, `cash.${d.direction.toLowerCase()}`, "CashMovement", mv.id, { amount: d.amount, concept: d.concept, approval });
     revalidatePath("/admin/caja");
+    if (approval === "PENDIENTE") {
+      const r = await remainingFor(date.getUTCFullYear(), d.activityId ?? null, d.categoryId);
+      const disponible = r ? ` Disponible en la partida: ${r.available.toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 })}.` : "";
+      return `Gasto cargado: supera el monto preaprobado y queda esperando a la comisión directiva.${disponible}`;
+    }
     return "Movimiento registrado";
   });
 }
@@ -131,5 +142,23 @@ export async function saveCategory(id: string | null, _: ActionState, fd: FormDa
     await audit(u.id, "cash.category_save", "CashCategory", id ?? undefined, { name });
     revalidatePath("/admin/caja/cuentas");
     return "Categoría guardada";
+  });
+}
+
+/** La comisión directiva autoriza (o rechaza) un gasto que superó el monto preaprobado */
+export async function decideApproval(id: string, approve: boolean, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("budget.approve", { action: true });
+    const mv = await db.cashMovement.findUniqueOrThrow({ where: { id } });
+    if (mv.approval !== "PENDIENTE") throw new UserError("Ese gasto ya fue resuelto");
+    const note = optStr.parse(fd.get("note")) ?? null;
+    if (!approve && !note) throw new UserError("Indicá el motivo del rechazo");
+    await db.cashMovement.update({
+      where: { id },
+      data: { approval: approve ? "APROBADA" : "RECHAZADA", approvalNote: note, approvedAt: new Date(), approvedById: u.id },
+    });
+    await audit(u.id, approve ? "cash.approve" : "cash.reject", "CashMovement", id, { amount: Number(mv.amount), note });
+    revalidatePath("/admin/caja");
+    return approve ? "Gasto aprobado" : "Gasto rechazado";
   });
 }

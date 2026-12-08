@@ -94,9 +94,9 @@ export default async function Caja({ searchParams }: { searchParams: Promise<{ t
               </select>
             </Field>
             <Field label="Nº de socio (opcional)"><input className="input" type="number" name="memberNumber" /></Field>
-            <Field label="Concepto" className="sm:col-span-2"><input className="input" name="concept" required placeholder="ej. Compra de leña para el refugio" /></Field>
+            <Field label="Concepto" className="sm:col-span-2"><input className="input" name="concept" required placeholder="ej. Compra de leña para el refugio" maxLength={200} /></Field>
             <Field label="Comprobante (opcional)"><input className="text-sm" type="file" name="file" accept="application/pdf,image/*" /></Field>
-            <Field label="Notas" className="sm:col-span-2"><input className="input" name="notes" /></Field>
+            <Field label="Notas" className="sm:col-span-2"><input className="input" name="notes" maxLength={1500} /></Field>
           </ActionForm>
         </details>
       )}
@@ -108,7 +108,7 @@ export default async function Caja({ searchParams }: { searchParams: Promise<{ t
         <select className="input w-52" name="cat" defaultValue={sp.cat ?? ""}><option value="">Toda categoría</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
         <select className="input w-44" name="cuenta" defaultValue={sp.cuenta ?? ""}><option value="">Toda cuenta</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
         <select className="input w-44" name="area" defaultValue={sp.area ?? ""}><option value="">Toda área</option>{activities.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-        <input className="input w-48" name="q" placeholder="Concepto" defaultValue={sp.q} />
+        <input className="input w-48" name="q" placeholder="Concepto" defaultValue={sp.q} maxLength={200} />
         <button className="btn btn-ghost">Filtrar</button>
         <Link href="/admin/caja" className="btn btn-ghost">Limpiar</Link>
         <span className="ml-auto text-sm text-muted">{count} {count === 1 ? "movimiento" : "movimientos"}</span>
@@ -142,16 +142,16 @@ export default async function Caja({ searchParams }: { searchParams: Promise<{ t
                   <td>{canApprove && m.approval === "PENDIENTE" && !m.voidedAt && (
                     <div className="flex flex-wrap gap-1 items-end">
                       <ActionForm action={decideApproval.bind(null, m.id, true)} submit="Aprobar" submitClass="btn btn-sm" className="inline-flex gap-1 items-end">
-                        <input className="input w-28" name="note" placeholder="Acta" />
+                        <input className="input w-28" name="note" placeholder="Acta" maxLength={1500} />
                       </ActionForm>
                       <ActionForm action={decideApproval.bind(null, m.id, false)} submit="Rechazar" submitClass="btn btn-danger btn-sm" confirm="¿Rechazar el gasto?" className="inline-flex gap-1 items-end">
-                        <input className="input w-28" name="note" placeholder="Motivo" />
+                        <input className="input w-28" name="note" placeholder="Motivo" maxLength={1500} />
                       </ActionForm>
                     </div>
                   )}
                   {manage && !m.voidedAt && m.approval !== "PENDIENTE" && (
                     <ActionForm action={voidMovement.bind(null, m.id)} submit="Anular" submitClass="btn btn-danger btn-sm" confirm="¿Anular el movimiento? Queda registrado, no se borra." className="flex gap-1 items-end">
-                      <input className="input w-36" name="reason" placeholder="Motivo" />
+                      <input className="input w-36" name="reason" placeholder="Motivo" maxLength={1500} />
                     </ActionForm>
                   )}</td>
                 </tr>

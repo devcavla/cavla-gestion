@@ -84,7 +84,7 @@ export default async function ReservasInbox({ searchParams }: { searchParams: Pr
         <select className="input w-44" name="inst" defaultValue={sp.inst ?? ""}><option value="">Todas</option>{facilities.map((f) => <option key={f.id} value={f.slug}>{f.name}</option>)}</select>
         <select className="input w-48" name="estado" defaultValue={sp.estado ?? ""}><option value="">Activas y pasadas</option>{Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <label className="text-xs text-muted">Desde<input className="input w-40" type="date" name="desde" defaultValue={sp.desde ?? today.toISOString().slice(0, 10)} /></label>
-        <input className="input w-52" name="q" placeholder="Código, titular o DNI" defaultValue={sp.q} />
+        <input className="input w-52" name="q" placeholder="Código, titular o DNI" defaultValue={sp.q} maxLength={200} />
         <button className="btn btn-ghost">Filtrar</button>
       </form>
 

@@ -36,7 +36,7 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
       </div>
       <form className="card flex flex-wrap gap-3 items-center">
         {current && <input type="hidden" name="area" value={current.slug} />}
-        <input className="input w-64" name="q" placeholder="Nombre, código o serie" defaultValue={q} />
+        <input className="input w-64" name="q" placeholder="Nombre, código o serie" defaultValue={q} maxLength={200} />
         <label className="text-sm flex items-center gap-1"><input type="checkbox" name="bajo" value="1" defaultChecked={!!bajo} /> Sólo stock bajo {low > 0 && <span className="badge badge-danger">{low}</span>}</label>
         <button className="btn btn-ghost">Filtrar</button>
         <span className="ml-auto text-sm text-muted">{rows.length} ítems · valor estimado {money(totalValue)}</span>

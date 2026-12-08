@@ -12,5 +12,8 @@ describe("detección de tipo de archivo por magic bytes", () => {
   it("rechaza ejecutables", () => expect(sniff(bytes(0x4d, 0x5a))).toBeNull());
   it("rechaza SVG (puede llevar scripts)", () => expect(sniff(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg">'))).toBeNull());
   it("rechaza RIFF que no es WEBP (ej. WAV)", () => expect(sniff(new TextEncoder().encode("RIFF\0\0\0\0WAVEfmt "))).toBeNull());
+  it("DOCX (zip con word/document.xml)", () => expect(sniff(new TextEncoder().encode("PK\u0003\u0004....word/document.xml...."))).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+  it("rechaza un zip cualquiera", () => expect(sniff(new TextEncoder().encode("PK\u0003\u0004....fotos/playa.jpg...."))).toBeNull());
+  it("rechaza DOCM (Word con macros)", () => expect(sniff(new TextEncoder().encode("PK\u0003\u0004..word/document.xml..word/vbaProject.bin.."))).toBeNull());
   it("archivo vacío", () => expect(sniff(new Uint8Array())).toBeNull());
 });

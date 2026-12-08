@@ -24,7 +24,7 @@ export async function Files({ entity, entityId, canWrite, categories }: { entity
       </ul>
       {canWrite && (
         <ActionForm action={uploadFile.bind(null, entity, entityId)} submit="Subir" resetOnOk className="flex flex-wrap items-end gap-3 border-t border-border pt-3">
-          <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp" required className="text-sm" />
+          <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required className="text-sm" />
           <select name="category" className="input w-auto">
             {categories.map((c) => <option key={c}>{c}</option>)}
           </select>

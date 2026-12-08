@@ -1,8 +1,8 @@
 import { requireUser } from "@/lib/session";
 import { publishedUpdates, monthSummary, monthsAgo, UPDATE_STATUS } from "@/lib/updates";
 import { displayDay } from "@/lib/dates";
+import { PhotoViewer } from "@/components/photo-viewer";
 
-/* eslint-disable @next/next/no-img-element -- imágenes servidas por URL firmada */
 export default async function Novedades() {
   await requireUser();
   const [summary, recent, older] = await Promise.all([
@@ -19,22 +19,14 @@ export default async function Novedades() {
       <article className="card space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`badge ${st.cls}`}>{st.label}</span>
+          {u.milestone && <span className="badge badge-accent">Hito</span>}
           {u.activity && <span className="badge" style={{ background: `${u.activity.color}1a`, color: u.activity.color }}>{u.activity.name}</span>}
           <span className="text-xs text-muted ml-auto">{displayDay(u.happenedAt)}</span>
         </div>
         <h3 className="h2">{u.title}</h3>
         {u.summary && <p className="text-sm font-medium">{u.summary}</p>}
         {u.body && <p className="text-sm whitespace-pre-line text-muted">{u.body}</p>}
-        {u.photos.length > 0 && (
-          <div className={`grid gap-2 ${u.photos.length === 1 ? "" : "sm:grid-cols-2"}`}>
-            {u.photos.map((p) => (
-              <figure key={p.id}>
-                <img src={`/api/files/${p.fileId}`} alt={p.caption ?? u.title} className="w-full h-52 object-cover rounded-lg border border-border" loading="lazy" />
-                {p.caption && <figcaption className="text-xs text-muted mt-1">{p.caption}</figcaption>}
-              </figure>
-            ))}
-          </div>
-        )}
+        {u.photos.length > 0 && <PhotoViewer photos={u.photos} title={u.title} />}
       </article>
     );
   };

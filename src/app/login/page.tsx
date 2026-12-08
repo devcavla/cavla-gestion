@@ -10,7 +10,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <Image src="/logo-cavla.png" alt="CAVLA" width={132} height={107} priority />
           <p className="mt-2 text-sm text-muted">Club Andino Villa La Angostura</p>
         </div>
-        <LoginForm next={next} />
+        <LoginForm next={next} siteKey={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || undefined} />
       </div>
     </main>
   );

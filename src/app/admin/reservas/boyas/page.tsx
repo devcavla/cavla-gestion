@@ -4,7 +4,9 @@ import { requirePermission, hasPerm } from "@/lib/session";
 import { assertActivityInScope } from "@/lib/scope";
 import { ActionForm } from "@/components/action-form";
 import { MooringBoard } from "@/components/booking/mooring-board";
-import { assignMooring, releaseMooring, setMooringInsurance, chargeMooring, currentSeason, removeMooringUnit } from "@/server/moorings";
+import { assignMooring, releaseMooring, setMooringInsurance, chargeMooring, removeMooringUnit, createMoorings } from "@/server/moorings";
+import { currentSeason } from "@/lib/season";
+import { Field } from "@/components/field";
 import { displayDay, money } from "@/lib/dates";
 import { ReservasTabs } from "../tabs";
 
@@ -14,7 +16,7 @@ export default async function Boyas({ searchParams }: { searchParams: Promise<{ 
   if (!f) return <p className="card">Falta la instalación de boyas (correr el seed).</p>;
   assertActivityInScope(u, f.activityId);
   const manage = hasPerm(u, "bookings.manage");
-  const season = (await searchParams).temporada || (await currentSeason());
+  const season = (await searchParams).temporada || currentSeason();
 
   const assignments = await db.mooringAssignment.findMany({
     where: { season, unit: { facilityId: f.id } },
@@ -41,6 +43,22 @@ export default async function Boyas({ searchParams }: { searchParams: Promise<{ 
         <button className="btn btn-ghost">Ver</button>
         <span className="ml-auto text-sm text-muted">{f.units.length} boyas · {assignments.filter((a) => a.status === "ACTIVA").length} asignadas en {season}</span>
       </form>
+
+      {hasPerm(u, "facilities.manage") && (
+        <details className="card" open={f.units.length === 0}>
+          <summary className="cursor-pointer font-medium text-brand">Crear boyas en serie</summary>
+          <p className="text-xs text-muted mt-2">
+            Las crea numeradas y las acomoda en filas sobre el agua. Después arrastrá cada una a su lugar
+            en el mapa: la posición se guarda en porcentaje de la imagen, así que si cambiás la foto por
+            otra con el mismo encuadre, siguen sirviendo.
+          </p>
+          <ActionForm action={createMoorings} submit="Crear" className="flex flex-wrap items-end gap-3 mt-3">
+            <Field label="Desde el nº"><input className="input w-24" type="number" name="from" defaultValue={1} min={1} required /></Field>
+            <Field label="Hasta el nº"><input className="input w-24" type="number" name="to" defaultValue={120} min={1} required /></Field>
+            <Field label="Filas"><input className="input w-20" type="number" name="rows" defaultValue={8} min={1} max={20} /></Field>
+          </ActionForm>
+        </details>
+      )}
 
       {manage ? (
         <MooringBoard units={units} mapUrl={f.mapFileId ? `/api/files/${f.mapFileId}` : null} season={season} action={assignMooring} editable={hasPerm(u, "facilities.manage")} />
@@ -76,7 +94,7 @@ export default async function Boyas({ searchParams }: { searchParams: Promise<{ 
                 <td><span className={`badge ${a.status === "ACTIVA" ? "badge-ok" : ""}`}>{a.status}</span></td>
                 <td>{manage && a.status === "ACTIVA" && (
                   <ActionForm action={releaseMooring.bind(null, a.id, "LIBERADA")} submit="Liberar" submitClass="btn btn-danger btn-sm" confirm="¿Liberar la boya? Queda disponible para otro socio." className="flex gap-1 items-end">
-                    <input className="input w-28" name="notes" placeholder="Motivo" />
+                    <input className="input w-28" name="notes" placeholder="Motivo" maxLength={1500} />
                   </ActionForm>
                 )}</td>
               </tr>

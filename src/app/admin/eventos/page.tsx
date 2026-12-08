@@ -31,20 +31,20 @@ export default async function AdminEventos() {
       <details className="card">
         <summary className="cursor-pointer font-medium text-brand">+ Nuevo evento</summary>
         <ActionForm action={saveEvent.bind(null, null)} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-          <Field label="Título" className="sm:col-span-2"><input className="input" name="title" required placeholder="Fiesta de los Jardines · puesto de rabas" /></Field>
+          <Field label="Título" className="sm:col-span-2"><input className="input" name="title" required placeholder="Fiesta de los Jardines · puesto de rabas" maxLength={200} /></Field>
           <Field label="Tipo"><select className="input" name="kind">{Object.entries(EVENT_KIND).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
           <Field label="Área"><select className="input" name="activityId" defaultValue=""><option value="">General del club</option>{activities.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
-          <Field label="Comienza"><input className="input" type="datetime-local" name="startAt" required /></Field>
-          <Field label="Termina"><input className="input" type="datetime-local" name="endAt" /></Field>
-          <Field label="Lugar" className="sm:col-span-2"><input className="input" name="location" /></Field>
-          <Field label="Bajada corta" className="sm:col-span-2 lg:col-span-4"><input className="input" name="summary" placeholder="Se ve en la tarjeta del portal" /></Field>
-          <Field label="Descripción" className="sm:col-span-2 lg:col-span-4"><textarea className="input" name="description" rows={3} /></Field>
+          <Field label="Comienza"><input className="input" type="datetime-local" name="startAt" required maxLength={200} /></Field>
+          <Field label="Termina"><input className="input" type="datetime-local" name="endAt" maxLength={200} /></Field>
+          <Field label="Lugar" className="sm:col-span-2"><input className="input" name="location" maxLength={200} /></Field>
+          <Field label="Bajada corta" className="sm:col-span-2 lg:col-span-4"><input className="input" name="summary" placeholder="Se ve en la tarjeta del portal" maxLength={1500} /></Field>
+          <Field label="Descripción" className="sm:col-span-2 lg:col-span-4"><textarea className="input" name="description" rows={3} maxLength={1500} /></Field>
           <Field label="Instalación vinculada (para reservar)"><select className="input" name="facilityId" defaultValue=""><option value="">—</option>{facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></Field>
-          <Field label="Link externo"><input className="input" name="linkUrl" placeholder="https://…" /></Field>
+          <Field label="Link externo"><input className="input" name="linkUrl" placeholder="https://…" maxLength={500} /></Field>
           <Field label="Imagen"><input className="text-sm" type="file" name="file" accept="image/jpeg,image/png,image/webp" /></Field>
           <Field label="Voluntarios necesarios"><input className="input" type="number" name="volunteersNeeded" /></Field>
-          <Field label="Convocatoria" className="sm:col-span-2 lg:col-span-4"><input className="input" name="volunteerCall" placeholder="Necesitamos parrilleros, gente para el armado y para atender el puesto" /></Field>
-          <Field label="Tareas para elegir (una por línea)" className="sm:col-span-2"><textarea className="input font-mono" name="volunteerRoles" rows={3} placeholder={"Parrilla\nArmado y desarme\nAtención al público"} /></Field>
+          <Field label="Convocatoria" className="sm:col-span-2 lg:col-span-4"><input className="input" name="volunteerCall" placeholder="Necesitamos parrilleros, gente para el armado y para atender el puesto" maxLength={1500} /></Field>
+          <Field label="Tareas para elegir (una por línea)" className="sm:col-span-2"><textarea className="input font-mono" name="volunteerRoles" rows={3} placeholder={"Parrilla\nArmado y desarme\nAtención al público"} maxLength={1500} /></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="needsVolunteers" defaultChecked /> Buscamos voluntarios</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" /> Publicado (visible para socios)</label>
         </ActionForm>

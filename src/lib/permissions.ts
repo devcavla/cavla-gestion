@@ -3,6 +3,7 @@ export const PERMISSIONS = {
   "users.manage": "Gestionar usuarios y roles",
   "audit.read": "Ver auditoría",
   "activities.manage": "Configurar áreas/actividades",
+  "activities.files": "Subir y borrar documentos del área (acuerdos, reglamentos)",
   "staff.read": "Ver profesores e instructores",
   "staff.manage": "Editar profesores e instructores",
   "members.read": "Ver socios",
@@ -22,6 +23,7 @@ export const PERMISSIONS = {
   "budget.approve": "Aprobar y cerrar presupuestos anuales",
   "files.upload": "Subir archivos",
   "club.manage": "Editar los datos institucionales, el estatuto y las fotos",
+  "scholarships.manage": "Becas: convocatorias y resolución de solicitudes",
   "events.manage": "Crear eventos del club y gestionar voluntarios",
 } as const;
 
@@ -50,7 +52,7 @@ export const DEFAULT_ROLES: { key: string; name: string; description: string; pe
     key: "COORDINADOR",
     name: "Coordinador de área",
     description: "Profesores, grupos, horarios, asistencia e inventario de sus áreas",
-    permissions: ["staff.read", "staff.manage", "schedules.read", "schedules.manage", "attendance.take", "members.read", "inventory.read", "inventory.manage", "events.manage", "files.upload"],
+    permissions: ["staff.read", "staff.manage", "schedules.read", "schedules.manage", "attendance.take", "members.read", "inventory.read", "inventory.manage", "events.manage", "files.upload", "activities.files"],
   },
   {
     key: "PROFESOR",
@@ -68,7 +70,7 @@ export const DEFAULT_ROLES: { key: string; name: string; description: string; pe
     key: "ADMINISTRATIVO",
     name: "Administración / Secretaría",
     description: "Socios, reservas y pagos",
-    permissions: ["members.read", "members.manage", "members.files", "bookings.read", "bookings.manage", "payments.manage", "schedules.read", "staff.read", "inventory.read", "finance.read", "club.manage", "events.manage", "files.upload"],
+    permissions: ["members.read", "members.manage", "members.files", "bookings.read", "bookings.manage", "payments.manage", "schedules.read", "staff.read", "inventory.read", "finance.read", "club.manage", "events.manage", "files.upload", "activities.files", "scholarships.manage"],
   },
   {
     key: "RESERVAS",

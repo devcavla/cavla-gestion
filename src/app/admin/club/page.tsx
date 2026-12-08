@@ -21,21 +21,21 @@ export default async function AdminClub() {
       </div>
 
       <ActionForm action={saveClubInfo} className="card grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <Field label="Nombre"><input className="input" name="name" defaultValue={info?.name ?? "Club Andino Villa La Angostura"} required /></Field>
-        <Field label="Sigla"><input className="input" name="shortName" defaultValue={info?.shortName ?? "CAVLA"} required /></Field>
+        <Field label="Nombre"><input className="input" name="name" defaultValue={info?.name ?? "Club Andino Villa La Angostura"} required maxLength={200} /></Field>
+        <Field label="Sigla"><input className="input" name="shortName" defaultValue={info?.shortName ?? "CAVLA"} required maxLength={200} /></Field>
         <Field label="Año de fundación"><input className="input" type="number" name="foundedYear" defaultValue={info?.foundedYear ?? ""} /></Field>
-        <Field label="Lema" className="sm:col-span-2"><input className="input" name="motto" defaultValue={info?.motto ?? ""} /></Field>
-        <Field label="Dirección" className="sm:col-span-2"><input className="input" name="address" defaultValue={info?.address ?? ""} /></Field>
-        <Field label="Latitud"><input className="input font-mono" name="lat" defaultValue={info?.lat ?? ""} /></Field>
-        <Field label="Longitud"><input className="input font-mono" name="lng" defaultValue={info?.lng ?? ""} /></Field>
-        <Field label="Teléfono"><input className="input" name="phone" defaultValue={info?.phone ?? ""} /></Field>
-        <Field label="WhatsApp"><input className="input" name="whatsapp" defaultValue={info?.whatsapp ?? ""} /></Field>
-        <Field label="Email"><input className="input" type="email" name="email" defaultValue={info?.email ?? ""} /></Field>
-        <Field label="Instagram"><input className="input" name="instagram" defaultValue={info?.instagram ?? ""} /></Field>
-        <Field label="Facebook"><input className="input" name="facebook" defaultValue={info?.facebook ?? ""} /></Field>
-        <Field label="Sitio web"><input className="input" name="website" defaultValue={info?.website ?? ""} /></Field>
-        <Field label="Horarios de secretaría (uno por línea)" className="sm:col-span-2 lg:col-span-3"><textarea className="input" name="officeHours" rows={3} defaultValue={info?.officeHours ?? ""} /></Field>
-        <Field label="Reseña / historia" className="sm:col-span-2 lg:col-span-3"><textarea className="input" name="about" rows={5} defaultValue={info?.about ?? ""} /></Field>
+        <Field label="Lema" className="sm:col-span-2"><input className="input" name="motto" defaultValue={info?.motto ?? ""} maxLength={200} /></Field>
+        <Field label="Dirección" className="sm:col-span-2"><input className="input" name="address" defaultValue={info?.address ?? ""} maxLength={500} /></Field>
+        <Field label="Latitud"><input className="input font-mono" name="lat" defaultValue={info?.lat ?? ""} maxLength={200} /></Field>
+        <Field label="Longitud"><input className="input font-mono" name="lng" defaultValue={info?.lng ?? ""} maxLength={200} /></Field>
+        <Field label="Teléfono"><input className="input" name="phone" defaultValue={info?.phone ?? ""} maxLength={200} /></Field>
+        <Field label="WhatsApp"><input className="input" name="whatsapp" defaultValue={info?.whatsapp ?? ""} maxLength={500} /></Field>
+        <Field label="Email"><input className="input" type="email" name="email" defaultValue={info?.email ?? ""} maxLength={500} /></Field>
+        <Field label="Instagram"><input className="input" name="instagram" defaultValue={info?.instagram ?? ""} maxLength={500} /></Field>
+        <Field label="Facebook"><input className="input" name="facebook" defaultValue={info?.facebook ?? ""} maxLength={500} /></Field>
+        <Field label="Sitio web"><input className="input" name="website" defaultValue={info?.website ?? ""} maxLength={500} /></Field>
+        <Field label="Horarios de secretaría (uno por línea)" className="sm:col-span-2 lg:col-span-3"><textarea className="input" name="officeHours" rows={3} defaultValue={info?.officeHours ?? ""} maxLength={1500} /></Field>
+        <Field label="Reseña / historia" className="sm:col-span-2 lg:col-span-3"><textarea className="input" name="about" rows={5} defaultValue={info?.about ?? ""} maxLength={1500} /></Field>
       </ActionForm>
 
       <ActionForm action={uploadCover} submit="Subir portada" className="card flex flex-wrap items-end gap-3">
@@ -52,8 +52,8 @@ export default async function AdminClub() {
           <h2 className="h2">Cuotas y pagos (sistema Brio)</h2>
           <p className="text-xs text-muted">Este sistema no gestiona dinero de socios: sólo enlaza a Brio y explica de dónde sale la información.</p>
         </div>
-        <Field label="Enlace a Brio"><input className="input" name="brioUrl" defaultValue={info?.brioUrl ?? ""} placeholder="https://cavla.brio.club" /></Field>
-        <Field label="Aclaración para el socio" className="sm:col-span-2"><input className="input" name="brioNote" defaultValue={info?.brioNote ?? ""} /></Field>
+        <Field label="Enlace a Brio"><input className="input" name="brioUrl" defaultValue={info?.brioUrl ?? ""} placeholder="https://cavla.brio.club" maxLength={500} /></Field>
+        <Field label="Aclaración para el socio" className="sm:col-span-2"><input className="input" name="brioNote" defaultValue={info?.brioNote ?? ""} maxLength={1500} /></Field>
       </ActionForm>
 
       <ActionForm action={uploadStatute} submit="Subir estatuto" className="card flex flex-wrap items-end gap-3">
@@ -69,9 +69,9 @@ export default async function AdminClub() {
         <h2 className="h2">Fotos institucionales e históricas</h2>
         <ActionForm action={addPhoto} submit="Agregar foto" resetOnOk className="card grid sm:grid-cols-4 gap-3 items-end">
           <Field label="Imagen"><input className="text-sm" type="file" name="file" accept="image/jpeg,image/png,image/webp" required /></Field>
-          <Field label="Título"><input className="input" name="title" required placeholder="ej. Primera sede" /></Field>
+          <Field label="Título"><input className="input" name="title" required placeholder="ej. Primera sede" maxLength={200} /></Field>
           <Field label="Año"><input className="input" type="number" name="year" placeholder="1974" /></Field>
-          <Field label="Epígrafe"><input className="input" name="caption" /></Field>
+          <Field label="Epígrafe"><input className="input" name="caption" maxLength={1500} /></Field>
         </ActionForm>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -79,12 +79,12 @@ export default async function AdminClub() {
             <div key={p.id} className="card space-y-2">
               <img src={`/api/files/${p.fileId}`} alt={p.title} className="w-full h-40 object-cover rounded-lg border border-border" />
               <ActionForm action={savePhoto.bind(null, p.id)} submit="Guardar" submitClass="btn btn-ghost btn-sm" className="space-y-2">
-                <input className="input" name="title" defaultValue={p.title} required />
+                <input className="input" name="title" defaultValue={p.title} required maxLength={200} />
                 <div className="grid grid-cols-2 gap-2">
                   <input className="input" type="number" name="year" defaultValue={p.year ?? ""} placeholder="Año" />
                   <input className="input" type="number" name="order" defaultValue={p.order} placeholder="Orden" />
                 </div>
-                <input className="input" name="caption" defaultValue={p.caption ?? ""} placeholder="Epígrafe" />
+                <input className="input" name="caption" defaultValue={p.caption ?? ""} placeholder="Epígrafe" maxLength={1500} />
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={p.active} /> Visible para los socios</label>
               </ActionForm>
               <ActionForm action={deletePhoto.bind(null, p.id)} submit="Eliminar" submitClass="btn btn-danger btn-sm" confirm={`¿Eliminar "${p.title}"? Se borra la imagen.`} />

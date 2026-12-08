@@ -25,3 +25,12 @@ export const DAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Vier
 export function money(v: unknown) {
   return Number(v ?? 0).toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
 }
+
+/** Edad cumplida al día de hoy (para las listas de alumnos). */
+export function age(birthDate: Date) {
+  const t = new Date();
+  let a = t.getUTCFullYear() - birthDate.getUTCFullYear();
+  const m = t.getUTCMonth() - birthDate.getUTCMonth();
+  if (m < 0 || (m === 0 && t.getUTCDate() < birthDate.getUTCDate())) a--;
+  return a;
+}

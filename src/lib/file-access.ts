@@ -20,6 +20,12 @@ const ENTITIES = {
   Benefit: { read: "any-user", write: "club.manage", path: () => `/admin/beneficios` },
   ClubEvent: { read: "any-user", write: "events.manage", path: (id) => `/admin/eventos/${id}` },
   ClubUpdate: { read: "any-user", write: "events.manage", path: () => `/admin/novedades` },
+  // Fotos del merch: las ve cualquier socio logueado desde la vitrina de su portal
+  MerchItem: { read: "any-user", write: "club.manage", path: () => `/admin/merch` },
+  // Foto de la credencial: la ve el socio en su portal; afuera sólo se llega con el QR firmado
+  MemberPhoto: { read: "any-user", write: "members.manage", path: (id) => `/admin/socios/${id}` },
+  // Documentos del área: acuerdos modelo, reglamentos y protocolos. Los lee el staff del área.
+  Activity: { read: "schedules.read", write: "activities.files", path: (id) => `/admin/actividades/${id}` },
 } satisfies Record<string, Rule>;
 export type FileEntity = keyof typeof ENTITIES;
 
@@ -28,6 +34,7 @@ async function activityOf(entity: FileEntity, id: string): Promise<string | null
   if (entity === "Booking") return (await db.booking.findUnique({ where: { id }, select: { facility: { select: { activityId: true } } } }))?.facility.activityId;
   if (entity === "InventoryItem") return (await db.inventoryItem.findUnique({ where: { id }, select: { activityId: true } }))?.activityId;
   if (entity === "Facility") return (await db.facility.findUnique({ where: { id }, select: { activityId: true } }))?.activityId;
+  if (entity === "Activity") return id;
   return null;
 }
 
@@ -38,7 +45,7 @@ export async function assertFileAccess(u: CurrentUser, entity: string, entityId:
   if (perm !== "any-user" && !hasPerm(u, perm)) throw new Error("No autorizado");
   if (entity === "Staff" && !(await canAccessStaff(u, entityId))) throw new Error("No autorizado");
   const scope = scopedActivityIds(u);
-  if (scope && perm !== "any-user" && ["Booking", "InventoryItem", "Facility"].includes(entity)) {
+  if (scope && perm !== "any-user" && ["Booking", "InventoryItem", "Facility", "Activity"].includes(entity)) {
     const a = await activityOf(entity as FileEntity, entityId);
     if (!a || !scope.includes(a)) throw new Error("No autorizado");
   }

@@ -41,16 +41,16 @@ export default async function ItemDetail({ params }: { params: Promise<{ id: str
             <h2 className="h2 col-span-2">Movimiento de stock</h2>
             <select className="input" name="type"><option value="ALTA">Alta (compra/donación)</option><option value="BAJA">Baja (rotura/pérdida)</option><option value="AJUSTE">Ajuste por conteo</option></select>
             <input className="input" type="number" name="quantity" min={0} placeholder="Cantidad (o total contado)" required />
-            <input className="input col-span-2" name="reason" placeholder="Motivo (obligatorio en bajas)" />
+            <input className="input col-span-2" name="reason" placeholder="Motivo (obligatorio en bajas)" maxLength={1500} />
           </ActionForm>
           {it.loanable && (
             <ActionForm action={lendItem.bind(null, it.id)} submit="Prestar" resetOnOk className="card grid grid-cols-2 gap-2">
               <h2 className="h2 col-span-2">Préstamo</h2>
               <input className="input" type="number" name="quantity" min={1} defaultValue={1} required />
               <input className="input" type="number" name="memberNumber" placeholder="Nº de socio" />
-              <input className="input" name="borrowerName" placeholder="…o nombre (profesor, tercero)" />
+              <input className="input" name="borrowerName" placeholder="…o nombre (profesor, tercero)" maxLength={200} />
               <label className="text-xs text-muted">Devolver antes de<input className="input" type="date" name="dueDate" /></label>
-              <input className="input col-span-2" name="notes" placeholder="Notas" />
+              <input className="input col-span-2" name="notes" placeholder="Notas" maxLength={1500} />
             </ActionForm>
           )}
         </div>

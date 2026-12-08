@@ -20,6 +20,8 @@ const schema = z.object({
   happenedAt: z.string().min(1, "Indicá la fecha"),
   order: optInt,
   published: checkbox,
+  objectiveId: optStr,
+  milestone: checkbox,
 });
 
 export async function saveUpdate(id: string | null, _: ActionState, fd: FormData) {
@@ -31,6 +33,7 @@ export async function saveUpdate(id: string | null, _: ActionState, fd: FormData
       title: d.title, summary: d.summary ?? null, body: d.body ?? null,
       activityId: d.activityId ?? null, status: d.status, happenedAt: parseDay(d.happenedAt),
       order: d.order ?? 0, published: d.published,
+      objectiveId: d.objectiveId ?? null, milestone: d.milestone,
     };
     const up = id ? await db.clubUpdate.update({ where: { id }, data }) : await db.clubUpdate.create({ data: { ...data, createdById: u.id } });
 
@@ -52,6 +55,8 @@ export async function saveUpdate(id: string | null, _: ActionState, fd: FormData
     await audit(u.id, id ? "update.update" : "update.create", "ClubUpdate", up.id, { title: d.title, fotos: files.length });
     revalidatePath("/admin/novedades");
     revalidatePath("/socios/novedades");
+    revalidatePath("/admin/objetivos");
+    if (data.activityId) revalidatePath(`/admin/actividades/${data.activityId}`);
     return files.length ? `Guardado · ${files.length} ${files.length === 1 ? "foto" : "fotos"}` : "Guardado";
   });
 }

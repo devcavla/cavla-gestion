@@ -1,21 +1,32 @@
 import Image from "next/image";
 import { db } from "@/lib/db";
+import { CoverSlides } from "./cover-slides";
 
 /* eslint-disable @next/next/no-img-element -- imagen servida por URL firmada */
-/** Portada del portal del socio: la foto que cargó el club o, si no hay, el logo sobre el degradé institucional */
+/** Portada del portal del socio: las fotos elegidas para portada o, si no hay, el logo sobre el degradé institucional */
 export async function ClubCover() {
-  const info = await db.clubInfo.findUnique({ where: { id: "club" }, select: { name: true, motto: true, foundedYear: true, coverFileId: true } });
-  let fileId = info?.coverFileId ?? null;
-  if (!fileId) {
+  const [info, slides] = await Promise.all([
+    db.clubInfo.findUnique({ where: { id: "club" }, select: { name: true, motto: true, foundedYear: true, coverFileId: true } }),
+    db.clubPhoto.findMany({ where: { active: true, cover: true }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], take: 6, select: { fileId: true } }),
+  ]);
+  // La portada que cargó el club va primero; detrás, las fotos marcadas para portada
+  let ids = [...new Set([...(info?.coverFileId ? [info.coverFileId] : []), ...slides.map((s) => s.fileId)])];
+  if (ids.length === 0) {
     const photo = await db.clubPhoto.findFirst({ where: { active: true }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
-    fileId = photo?.fileId ?? null;
+    ids = photo ? [photo.fileId] : [];
   }
+  const alt = info?.name ?? "CAVLA";
 
   return (
     <div className="relative rounded-xl overflow-hidden border border-border h-44 sm:h-56">
-      {fileId ? (
+      {ids.length > 1 ? (
         <>
-          <img src={`/api/files/${fileId}`} alt={info?.name ?? "CAVLA"} className="absolute inset-0 w-full h-full object-cover" />
+          <CoverSlides ids={ids} alt={alt} />
+          <div className="absolute inset-0 bg-gradient-to-t from-brand-dark/85 via-brand-dark/30 to-transparent" />
+        </>
+      ) : ids.length === 1 ? (
+        <>
+          <img src={`/api/files/${ids[0]}`} alt={alt} className="absolute inset-0 w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-brand-dark/85 via-brand-dark/30 to-transparent" />
         </>
       ) : (

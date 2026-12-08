@@ -121,14 +121,14 @@ function StaffActivityFields({ staffId, activityId, levels, sa, activities }: { 
             <option value="">—</option>
             {allLevels.map((l) => <option key={l}>{l}</option>)}
           </select>
-        ) : <input className="input" name="level" defaultValue={sa?.level ?? ""} />}
+        ) : <input className="input" name="level" defaultValue={sa?.level ?? ""} maxLength={200} />}
       </Field>
-      <Field label="Certificación (nº / entidad)"><input className="input" name="certification" defaultValue={sa?.certification ?? ""} /></Field>
+      <Field label="Certificación (nº / entidad)"><input className="input" name="certification" defaultValue={sa?.certification ?? ""} maxLength={200} /></Field>
       <Field label="Vencimiento certificación"><input className="input" type="date" name="certificationExpiry" defaultValue={sa?.certificationExpiry ? fmtDay(sa.certificationExpiry) : ""} /></Field>
       <Field label="Vencimiento seguro"><input className="input" type="date" name="insuranceExpiry" defaultValue={sa?.insuranceExpiry ? fmtDay(sa.insuranceExpiry) : ""} /></Field>
       <Field label="Valor hora ($)"><input className="input" type="number" step="0.01" min="0" name="hourlyRate" defaultValue={sa?.hourlyRate ? String(sa.hourlyRate) : ""} /></Field>
       <Field label="En el club desde"><input className="input" type="date" name="since" defaultValue={sa?.since ? fmtDay(sa.since) : ""} /></Field>
-      <Field label="Notas" className="sm:col-span-2"><input className="input" name="notes" defaultValue={sa?.notes ?? ""} /></Field>
+      <Field label="Notas" className="sm:col-span-2"><input className="input" name="notes" defaultValue={sa?.notes ?? ""} maxLength={1500} /></Field>
     </ActionForm>
   );
 }

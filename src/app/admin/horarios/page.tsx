@@ -3,6 +3,24 @@ import { db } from "@/lib/db";
 import { requirePermission, scopedActivityIds, hasPerm } from "@/lib/session";
 import { DAYS } from "@/lib/dates";
 
+/** "4 a 5 años", "desde los 10", "hasta los 16" */
+function edades(min: number | null, max: number | null) {
+  if (min != null && max != null) return `${min} a ${max} años`;
+  if (min != null) return `desde los ${min}`;
+  if (max != null) return `hasta los ${max}`;
+  return "—";
+}
+
+/** Resumen compacto de los horarios semanales del grupo */
+function horarios(slots: { dayOfWeek: number; startTime: string; endTime: string }[]) {
+  if (slots.length === 0) return "—";
+  const orden = [...slots].sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime));
+  const franjas = new Set(orden.map((s) => `${s.startTime}–${s.endTime}`));
+  const dias = [...new Set(orden.map((s) => DAYS[s.dayOfWeek].slice(0, 3)))].join(", ");
+  if (franjas.size === 1) return `${dias} · ${[...franjas][0]}`;
+  return orden.map((s) => `${DAYS[s.dayOfWeek].slice(0, 3)} ${s.startTime}`).join(" · ");
+}
+
 export default async function Schedules({ searchParams }: { searchParams: Promise<{ area?: string }> }) {
   const u = await requirePermission("schedules.read");
   const { area } = await searchParams;
@@ -12,18 +30,29 @@ export default async function Schedules({ searchParams }: { searchParams: Promis
   const ids = current ? [current.id] : activities.map((a) => a.id);
   const groups = await db.activityGroup.findMany({
     where: { activityId: { in: ids }, active: true },
-    include: { activity: true, slots: { include: { staff: true } }, _count: { select: { enrollments: true } } },
+    include: {
+      activity: true,
+      slots: { include: { staff: true } },
+      enrollments: { where: { status: "PENDIENTE" }, select: { id: true } },
+      _count: { select: { enrollments: { where: { status: "CONFIRMADA" } } } },
+    },
     orderBy: { name: "asc" },
   });
   const slots = groups.flatMap((g) => g.slots.map((s) => ({ ...s, g })));
   const week = [1, 2, 3, 4, 5, 6, 0];
 
+  // Una sección por área, en el orden del listado de áreas
+  const porArea = activities
+    .map((a) => ({ a, gs: groups.filter((g) => g.activityId === a.id) }))
+    .filter((x) => x.gs.length > 0);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="h1">Grupos y horarios</h1>
-        <Link href="/admin/asistencia" className="btn btn-accent">Tomar asistencia</Link>
-        {hasPerm(u, "schedules.manage") && <Link href="/admin/horarios/nuevo" className="btn">Nuevo grupo</Link>}
+      {/* Título a la izquierda y las acciones juntas a la derecha, en orden de uso */}
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="h1 flex-1">Grupos y horarios</h1>
+        <Link href="/admin/asistencia" className="btn">Tomar asistencia</Link>
+        {hasPerm(u, "schedules.manage") && <Link href="/admin/horarios/nuevo" className="btn btn-ghost">Nuevo grupo</Link>}
       </div>
       <div className="flex gap-2 flex-wrap">
         <Link href="/admin/horarios" className={`badge ${!current ? "badge-accent" : ""}`}>Todas</Link>
@@ -49,26 +78,56 @@ export default async function Schedules({ searchParams }: { searchParams: Promis
         </div>
       </div>
 
-      <div className="card p-0 overflow-x-auto">
-        <table className="table">
-          <thead><tr><th>Grupo</th><th>Área</th><th>Nivel</th><th>Edades</th><th>Inscriptos</th><th>Temporada</th><th></th></tr></thead>
-          <tbody>
-            {groups.map((g) => (
-              <tr key={g.id}>
-                <td><Link className="link" href={`/admin/horarios/${g.id}`}>{g.name}</Link> {g.membersOnly && <span className="badge">Sólo socios</span>}</td>
-                <td>{g.activity.name}</td>
-                <td>{g.level ?? "—"}</td>
-                <td>{g.ageMin || g.ageMax ? `${g.ageMin ?? "?"}–${g.ageMax ?? "?"}` : "—"}</td>
-                <td>{g._count.enrollments}{g.capacity ? ` / ${g.capacity}` : ""}</td>
-                <td>{g.season ?? "—"}</td>
-                <td className="whitespace-nowrap">
-                  {g.activity.tracksAttendance && <Link href={`/admin/horarios/${g.id}/asistencia`} className="btn btn-ghost btn-sm">Asistencia</Link>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {porArea.length === 0 && <p className="card text-sm text-muted">No hay grupos cargados en esta área.</p>}
+
+      {porArea.map(({ a, gs }) => {
+        const inscriptos = gs.reduce((t, g) => t + g._count.enrollments, 0);
+        const pendientes = gs.reduce((t, g) => t + g.enrollments.length, 0);
+        return (
+          <section key={a.id} className="card p-0 overflow-hidden" style={{ borderTop: `3px solid ${a.color}` }}>
+            <header className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-border">
+              <h2 className="h2" style={{ color: a.color }}>{a.name}</h2>
+              <span className="text-xs text-muted flex-1">
+                {gs.length} {gs.length === 1 ? "grupo" : "grupos"} · {inscriptos} {inscriptos === 1 ? "inscripto" : "inscriptos"}
+                {pendientes > 0 ? ` · ${pendientes} por confirmar` : ""}
+              </span>
+              <Link href={`/admin/actividades/${a.id}`} className="btn btn-ghost btn-sm">Tablero del área</Link>
+            </header>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr><th>Grupo</th><th>Nivel</th><th>Edades</th><th>Horarios</th><th>Inscriptos</th><th /></tr>
+                </thead>
+                <tbody>
+                  {gs.map((g) => (
+                    <tr key={g.id}>
+                      <td>
+                        <Link className="link font-medium" href={`/admin/horarios/${g.id}`}>{g.name}</Link>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          {g.season && <span className="text-xs text-muted">{g.season}</span>}
+                          {g.membersOnly && <span className="badge">Sólo socios</span>}
+                          {g.selfEnroll && <span className="badge badge-ok">Portal abierto</span>}
+                          {g.enrollments.length > 0 && <span className="badge badge-accent">{g.enrollments.length} por confirmar</span>}
+                        </div>
+                      </td>
+                      <td className="text-muted">{g.level ?? "—"}</td>
+                      <td className="whitespace-nowrap text-muted">{edades(g.ageMin, g.ageMax)}</td>
+                      <td className="text-xs text-muted">{horarios(g.slots)}</td>
+                      <td className="whitespace-nowrap">
+                        <span className={g._count.enrollments === 0 ? "text-muted" : "font-medium"}>{g._count.enrollments}</span>
+                        {g.capacity ? <span className="text-muted"> / {g.capacity}</span> : ""}
+                      </td>
+                      <td className="whitespace-nowrap">
+                        {g.activity.tracksAttendance && <Link href={`/admin/horarios/${g.id}/asistencia`} className="btn btn-ghost btn-sm">Asistencia</Link>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

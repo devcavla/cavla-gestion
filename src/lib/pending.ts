@@ -7,7 +7,7 @@ import { addDays } from "./dates";
 import { pendingToday } from "./attendance";
 
 export type Priority = "URGENTE" | "HOY" | "AVISO";
-export type Module = "reservas" | "inventario" | "profesores" | "asistencia";
+export type Module = "reservas" | "inventario" | "profesores" | "asistencia" | "horarios" | "becas";
 export type PendingTask = {
   key: string;
   priority: Priority;
@@ -121,6 +121,32 @@ export const getPendingTasks = cache(async (u: CurrentUser): Promise<PendingTask
     for (const g of byArea(sas, (r) => r.activity)) {
       const expired = g.rows.filter((r) => (r.certificationExpiry && r.certificationExpiry < today) || (r.insuranceExpiry && r.insuranceExpiry < today)).length;
       tasks.push({ key: `exp-${g.area?.id}`, priority: expired ? "HOY" : "AVISO", module: "profesores", count: g.rows.length, text: plural(g.rows.length, "profesor con certificación o seguro por vencer", "profesores con certificación o seguro por vencer"), detail: expired ? `${plural(expired, "ya vencido", "ya vencidos")}` : "próximos 45 días", area: g.area, href: `/admin/profesores?area=${g.rows[0].activity.slug}`, cta: "Ver" });
+    }
+  }
+
+  if (hasPerm(u, "schedules.manage")) {
+    const reqs = await db.enrollment.findMany({
+      where: { status: "PENDIENTE", group: inScope },
+      select: { group: { select: { name: true, activity: { select: { id: true, name: true, color: true, slug: true } } } } },
+    });
+    for (const g of byArea(reqs, (r) => r.group.activity)) {
+      tasks.push({
+        key: `enroll-${g.area?.id}`, priority: "HOY", module: "horarios", count: g.rows.length,
+        text: plural(g.rows.length, "inscripción pedida por el portal", "inscripciones pedidas por el portal"),
+        detail: [...new Set(g.rows.map((r) => r.group.name))].slice(0, 3).join(", "),
+        area: g.area, href: `/admin/horarios?area=${g.rows[0].group.activity?.slug ?? ""}`, cta: "Confirmar",
+      });
+    }
+  }
+
+  if (hasPerm(u, "scholarships.manage")) {
+    const becas = await db.scholarshipApplication.count({ where: { status: { in: ["PENDIENTE", "EN_EVALUACION"] } } });
+    if (becas > 0) {
+      tasks.push({
+        key: "becas", priority: "AVISO", module: "becas", count: becas,
+        text: plural(becas, "solicitud de beca sin resolver", "solicitudes de beca sin resolver"),
+        area: null, href: "/admin/becas", cta: "Resolver",
+      });
     }
   }
 

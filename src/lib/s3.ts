@@ -20,7 +20,7 @@ const signer = publicEndpoint === (process.env.S3_ENDPOINT || undefined)
 
 const bucket = () => process.env.S3_BUCKET ?? "cavla-files";
 
-export const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+export const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 export async function putObject(entity: string, entityId: string, filename: string, contentType: string, body: Uint8Array) {

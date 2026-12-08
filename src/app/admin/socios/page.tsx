@@ -28,10 +28,15 @@ export default async function Members({ searchParams }: { searchParams: Promise<
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="h1">Socios <span className="text-muted text-base">({total})</span></h1>
-        {hasPerm(u, "members.manage") && <Link href="/admin/socios/nuevo" className="btn">Nuevo socio</Link>}
+        {hasPerm(u, "members.manage") && (
+          <div className="flex gap-2">
+            <Link href="/admin/socios/masivo" className="btn btn-ghost">Alta masiva</Link>
+            <Link href="/admin/socios/nuevo" className="btn">Nuevo socio</Link>
+          </div>
+        )}
       </div>
       <form className="card flex flex-wrap gap-3">
-        <input className="input w-64" name="q" placeholder="Nombre, DNI o nº de socio" defaultValue={q} />
+        <input className="input w-64" name="q" placeholder="Nombre, DNI o nº de socio" defaultValue={q} maxLength={200} />
         <select className="input w-44" name="estado" defaultValue={estado ?? ""}>
           <option value="">Todos los estados</option>
           {Object.keys(STATUS_BADGE).map((s) => <option key={s}>{s}</option>)}

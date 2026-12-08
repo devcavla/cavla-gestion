@@ -42,7 +42,7 @@ export default async function Beneficios({ searchParams }: { searchParams: Promi
       <form className="card">
         <label className="label">Buscá por comercio o beneficio</label>
         <div className="flex gap-2">
-          <input className="input" name="q" defaultValue={q} placeholder="Ej: gimnasio, café, esquí…" />
+          <input className="input" name="q" defaultValue={q} placeholder="Ej: gimnasio, café, esquí…" maxLength={200} />
           <button className="btn">Buscar</button>
           {q && <Link href="/socios/beneficios" className="btn btn-ghost">Limpiar</Link>}
         </div>

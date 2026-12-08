@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { createSession, destroySession, getCurrentUser } from "@/lib/session";
 import { audit } from "@/lib/audit";
+import { verifyCaptcha } from "@/lib/recaptcha";
 
 const MAX_FAILS = 5;
 const LOCK_MINUTES = 15;
@@ -18,6 +19,13 @@ export async function loginAction(_: { error?: string } | undefined, fd: FormDat
   const parsed = schema.safeParse({ email: fd.get("email"), password: fd.get("password") });
   const generic = { error: "Email o contraseña incorrectos" };
   if (!parsed.success) return generic;
+
+  // Captcha antes de tocar la base: si está apagado, pasa de largo
+  const captcha = await verifyCaptcha(typeof fd.get("captcha") === "string" ? String(fd.get("captcha")) : null);
+  if (!captcha.ok) {
+    await audit(null, "auth.captcha_failed", "User", "login", { reason: captcha.reason, score: captcha.score });
+    return { error: "No pudimos verificar que no seas un robot. Recargá la página y probá de nuevo." };
+  }
   const { email, password } = parsed.data;
 
   const user = await db.user.findUnique({ where: { email }, include: { role: true } });
@@ -45,6 +53,8 @@ export async function loginAction(_: { error?: string } | undefined, fd: FormDat
   const next = String(fd.get("next") ?? "");
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : null;
   if (user.role.key === "SOCIO") redirect(safeNext?.startsWith("/socios") ? safeNext : "/socios");
+  // El profesor arranca en sus clases; si tiene permisos de gestión, desde ahí entra al backoffice
+  if (user.staffId && user.role.key === "PROFESOR") redirect(safeNext ?? "/profesor");
   redirect(safeNext ?? "/admin");
 }
 

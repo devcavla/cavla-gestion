@@ -10,13 +10,6 @@ import { assertActivityInScope } from "@/lib/scope";
 import { parseDay } from "@/lib/dates";
 import { arDay } from "@/lib/booking/rules";
 
-/** Temporada náutica por defecto: va de un verano al siguiente (ej. "2026/27") */
-export async function currentSeason() {
-  const t = arDay(new Date());
-  const y = t.getUTCMonth() >= 6 ? t.getUTCFullYear() : t.getUTCFullYear() - 1; // julio marca el corte
-  return `${y}/${String(y + 1).slice(2)}`;
-}
-
 async function mooringFacility(u: Awaited<ReturnType<typeof requirePermission>>) {
   const f = await db.facility.findFirstOrThrow({ where: { kind: "MOORINGS" } });
   assertActivityInScope(u, f.activityId);
@@ -164,5 +157,56 @@ export async function chargeMooring(id: string, _: ActionState, fd: FormData) {
     revalidatePath("/admin/reservas/boyas");
     revalidatePath("/admin/caja");
     return "Arancel cobrado y registrado en caja";
+  });
+}
+
+/** Mueve una boya a otro punto del mapa (arrastrándola). */
+export async function moveMooring(unitId: string, x: number, y: number) {
+  const u = await requirePermission("facilities.manage", { action: true });
+  const f = await mooringFacility(u);
+  const p = z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).parse({ x, y });
+  const unit = await db.unit.findUniqueOrThrow({ where: { id: unitId } });
+  if (unit.facilityId !== f.id) throw new Error("No autorizado");
+  await db.unit.update({ where: { id: unitId }, data: { mapX: p.x, mapY: p.y } });
+  revalidatePath("/admin/reservas/boyas");
+}
+
+/**
+ * Alta de muchas boyas de una vez: las numera y las acomoda en filas sobre el espejo de agua.
+ * Después se arrastra cada una a su lugar real; las posiciones se guardan en % de la imagen.
+ */
+export async function createMoorings(_: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("facilities.manage", { action: true });
+    const f = await mooringFacility(u);
+    const d = z.object({
+      from: z.coerce.number().int().min(1).max(999),
+      to: z.coerce.number().int().min(1).max(999),
+      rows: z.coerce.number().int().min(1).max(20).default(8),
+    }).parse({ from: fd.get("from"), to: fd.get("to"), rows: fd.get("rows") || 8 });
+    if (d.to < d.from) throw new UserError("El número final tiene que ser mayor que el inicial");
+    const total = d.to - d.from + 1;
+    if (total > 300) throw new UserError("Máximo 300 boyas por vez");
+
+    const existing = new Set((await db.unit.findMany({ where: { facilityId: f.id }, select: { number: true } })).map((x) => x.number));
+    const nuevos = Array.from({ length: total }, (_, i) => d.from + i).filter((n) => !existing.has(n));
+    if (nuevos.length === 0) throw new UserError("Ya existen todas las boyas de ese rango");
+
+    // Grilla sobre el agua (en % de la imagen): se acomodan prolijas y después se arrastran
+    const [X1, X2, Y1, Y2] = [10, 62, 20, 86];
+    const perRow = Math.ceil(nuevos.length / d.rows);
+    const data = nuevos.map((number, i) => {
+      const row = Math.floor(i / perRow);
+      const col = i % perRow;
+      return {
+        facilityId: f.id, number, kind: "MOORING" as const, label: `Boya ${number}`,
+        mapX: Math.round((X1 + (col * (X2 - X1)) / Math.max(1, perRow - 1)) * 10) / 10,
+        mapY: Math.round((Y1 + (row * (Y2 - Y1)) / Math.max(1, d.rows - 1)) * 10) / 10,
+      };
+    });
+    await db.unit.createMany({ data });
+    await audit(u.id, "mooring.units_bulk", "Facility", f.id, { desde: d.from, hasta: d.to, creadas: nuevos.length });
+    revalidatePath("/admin/reservas/boyas");
+    return `${nuevos.length} boyas creadas${nuevos.length < total ? ` (${total - nuevos.length} ya existían)` : ""}. Arrastralas a su lugar en el mapa.`;
   });
 }

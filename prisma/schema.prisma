@@ -22,6 +22,9 @@ model User {
   // Si el usuario es socio, se vincula a su ficha para el portal de socios
   memberId       String?    @unique
   member         Member?    @relation(fields: [memberId], references: [id])
+  // Si el usuario es profesor/instructor, se vincula a su ficha: ahí ve sus clases y toma asistencia
+  staffId        String?    @unique
+  staff          Staff?     @relation(fields: [staffId], references: [id])
   // Alcance por área: si está vacío, ve todas; si no, sólo las actividades indicadas
   activityScopes Activity[] @relation("UserActivityScope")
   failedLogins   Int        @default(0)
@@ -83,6 +86,50 @@ model Activity {
   budgets       Budget[]
   clubEvents    ClubEvent[]
   clubUpdates   ClubUpdate[]
+  objectives    Objective[]
+  scholarships  Scholarship[]
+  rebuilds      Rebuild[]
+}
+
+// ───────────────────────── Plan del club: objetivos y alineación ─────────────────────────
+
+enum ObjectiveStatus {
+  PROPUESTO // redactado, todavía sin aprobar por la comisión
+  EN_CURSO
+  LOGRADO
+  PAUSADO
+  CANCELADO
+}
+
+/// Objetivo del club (sin área) o de un área (con área, y colgando siempre de uno del club).
+/// Es la "línea general": todo lo que se hace se puede trazar hasta uno de estos.
+model Objective {
+  id          String          @id @default(cuid())
+  /// Código corto para citarlo en actas: C1, C2… para el club; ESQ-1, NAU-1… para las áreas
+  code        String          @unique
+  title       String
+  description String?
+  /// null = objetivo general del club
+  activityId  String?
+  activity    Activity?       @relation(fields: [activityId], references: [id])
+  /// Objetivo del club al que se alinea. Obligatorio en los objetivos de área.
+  parentId    String?
+  parent      Objective?      @relation("Alineacion", fields: [parentId], references: [id])
+  children    Objective[]     @relation("Alineacion")
+  status      ObjectiveStatus @default(PROPUESTO)
+  /// Horizonte: "2027", "2026-2029"…
+  horizon     String?
+  /// Cómo se sabe que se cumplió
+  metric      String?
+  order       Int             @default(0)
+  active      Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  updates ClubUpdate[]
+  events  ClubEvent[]
+
+  @@index([activityId, order])
 }
 
 // ───────────────────────── Personal (profesores, instructores, guías) ─────────────────────────
@@ -105,6 +152,7 @@ model Staff {
   activities    StaffActivity[]
   slots         ScheduleSlot[]
   cashMovements CashMovement[]
+  user          User?
 }
 
 // Ficha unificada del profesor dentro de un área (nivel, certificación, vencimientos)
@@ -136,23 +184,29 @@ enum MemberStatus {
 }
 
 model Member {
-  id        String       @id @default(cuid())
-  number    Int          @unique // nº de socio
-  firstName String
-  lastName  String
-  dni       String       @unique
-  email     String?
-  phone     String?
-  birthDate DateTime?
-  category  String       @default("Activo") // Activo, Cadete, Menor, Familiar, Vitalicio...
-  status    MemberStatus @default(ACTIVO)
+  id               String       @id @default(cuid())
+  number           Int          @unique // nº de socio
+  firstName        String
+  lastName         String
+  dni              String       @unique
+  email            String?
+  phone            String?
+  birthDate        DateTime?
+  category         String       @default("Activo") // Activo, Cadete, Menor, Familiar, Vitalicio...
+  status           MemberStatus @default(ACTIVO)
   // Grupo familiar: el titular agrupa a los adherentes
-  holderId  String?
-  holder    Member?      @relation("Family", fields: [holderId], references: [id])
-  family    Member[]     @relation("Family")
-  notes     String?
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  holderId         String?
+  holder           Member?      @relation("Family", fields: [holderId], references: [id])
+  family           Member[]     @relation("Family")
+  notes            String?
+  /// Contacto de emergencia (nombre y teléfono), sobre todo para colonias y escuelas
+  emergencyContact String?
+  /// Obra social, alergias, medicación: lo que el profe necesita saber
+  healthNotes      String?
+  /// Foto del socio para la credencial. La carga secretaría desde la ficha.
+  photoFileId      String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
 
   user               User?
   enrollments        Enrollment[]
@@ -162,6 +216,9 @@ model Member {
   cashMovements      CashMovement[]
   mooringAssignments MooringAssignment[]
   eventSignups       EventSignup[]
+  merchOrders        MerchOrder[]
+  scholarships       ScholarshipApplication[]
+  rebuildOffers      RebuildOffer[]
 }
 
 // ───────────────────────── Grupos / clases y horarios ─────────────────────────
@@ -181,12 +238,21 @@ model ActivityGroup {
   startDate     DateTime? // inicio del período (colonias, cursos)
   endDate       DateTime?
   enrollmentUrl String? // formulario externo, mientras no se inscriba desde el sistema
+  /// El socio puede anotarse solo desde el portal. Los grupos de competición los arma el DT: van en false.
+  selfEnroll    Boolean   @default(false)
+  /// Período de inscripción: fuera de estas fechas el portal no toma anotaciones.
+  /// Sin fechas y con selfEnroll, queda abierto siempre.
+  enrollFrom    DateTime?
+  enrollTo      DateTime?
+  /// Aclaración que ve el socio en la tarjeta del grupo (requisitos, qué incluye el arancel…)
+  enrollNote    String?
   active        Boolean   @default(true)
 
-  slots       ScheduleSlot[]
-  enrollments Enrollment[]
-  sessions    ClassSession[]
-  fees        GroupFee[]
+  slots        ScheduleSlot[]
+  enrollments  Enrollment[]
+  sessions     ClassSession[]
+  fees         GroupFee[]
+  scholarships ScholarshipApplication[]
 }
 
 model ScheduleSlot {
@@ -235,15 +301,29 @@ model Attendance {
   @@unique([sessionId, memberId])
 }
 
+/// Una inscripción pedida desde el portal nace PENDIENTE; las que carga secretaría, CONFIRMADA.
+enum EnrollmentStatus {
+  PENDIENTE
+  CONFIRMADA
+  RECHAZADA
+}
+
 model Enrollment {
-  id        String        @id @default(cuid())
-  groupId   String
-  group     ActivityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  memberId  String
-  member    Member        @relation(fields: [memberId], references: [id])
-  createdAt DateTime      @default(now())
+  id            String           @id @default(cuid())
+  groupId       String
+  group         ActivityGroup    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  memberId      String
+  member        Member           @relation(fields: [memberId], references: [id])
+  status        EnrollmentStatus @default(CONFIRMADA)
+  /// Usuario que la pidió, cuando viene del portal del socio
+  requestedById String?
+  /// Comentario del socio al anotarse, o el motivo del rechazo
+  note          String?
+  decidedAt     DateTime?
+  createdAt     DateTime         @default(now())
 
   @@unique([groupId, memberId])
+  @@index([status])
 }
 
 // ───────────────────────── Instalaciones reservables (Refugio Dormilón, Barlovento) ─────────────────────────
@@ -737,6 +817,10 @@ model ClubInfo {
   about         String? // reseña / historia
   coverFileId   String? // foto de portada del portal del socio
   statuteFileId String? // estatuto en PDF
+  /// "¡Sé parte de nosotros!": invitación del portal del socio
+  joinIntro     String?
+  joinFormUrl   String? // formulario o página para asociarse
+  joinWays      String[] // formas concretas de sumarse, una por renglón
   /// Sistema del club donde se gestionan cuotas y pagos. El sistema NO maneja dinero de socios:
   /// sólo enlaza y explica de dónde sale la información.
   brioUrl       String?
@@ -753,9 +837,11 @@ model ClubPhoto {
   caption   String?
   order     Int      @default(0)
   active    Boolean  @default(true)
+  cover     Boolean  @default(false) // entra en la portada que va pasando fotos
   createdAt DateTime @default(now())
 
   @@index([active, order])
+  @@index([active, cover, order])
 }
 
 // ───────────────────────── Presupuesto anual por área ─────────────────────────
@@ -910,10 +996,13 @@ model ClubEvent {
   facility   Facility? @relation(fields: [facilityId], references: [id])
   linkUrl    String?
 
-  published   Boolean  @default(false)
+  published   Boolean    @default(false)
+  /// Objetivo que este evento empuja
+  objectiveId String?
+  objective   Objective? @relation(fields: [objectiveId], references: [id])
   createdById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
   signups EventSignup[]
 
@@ -964,6 +1053,11 @@ model ClubUpdate {
   happenedAt  DateTime // fecha del avance, para el resumen del mes
   published   Boolean      @default(true)
   order       Int          @default(0)
+  /// Objetivo que este avance empuja: de acá sale la trazabilidad
+  objectiveId String?
+  objective   Objective?   @relation(fields: [objectiveId], references: [id])
+  /// Hito: lo que merece quedar en la historia del área, no el día a día
+  milestone   Boolean      @default(false)
   createdById String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -971,6 +1065,7 @@ model ClubUpdate {
   photos ClubUpdatePhoto[]
 
   @@index([published, happenedAt])
+  @@index([activityId, happenedAt])
 }
 
 model ClubUpdatePhoto {
@@ -982,4 +1077,230 @@ model ClubUpdatePhoto {
   order    Int        @default(0)
 
   @@index([updateId, order])
+}
+
+// ───────────────────────── Merchandising del club ─────────────────────────
+
+enum MerchOrderStatus {
+  PEDIDO // el socio lo pidió desde su portal
+  RESERVADO // hay stock separado a su nombre
+  ENTREGADO // retirado y cobrado
+  CANCELADO
+}
+
+/// Artículo del merchandising CAVLA (buzos, camperas, gorros…).
+/// El club no cobra online: el socio hace el pedido y lo retira por la sede.
+model MerchItem {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  category    String? // Indumentaria, Accesorios…
+  price       Decimal? @db.Decimal(12, 2) // precio socio; null = "consultar"
+  sizes       String[] // talles disponibles
+  colors      String[]
+  stockNote   String? // "Pocas unidades", "A pedido"…
+  featured    Boolean  @default(false)
+  active      Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  photos MerchPhoto[]
+  orders MerchOrder[]
+
+  @@index([active, order])
+}
+
+model MerchPhoto {
+  id      String    @id @default(cuid())
+  itemId  String
+  item    MerchItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  fileId  String
+  caption String?
+  order   Int       @default(0)
+
+  @@index([itemId, order])
+}
+
+/// Pedido de un socio. Queda para que secretaría lo prepare, lo entregue y registre el cobro en caja.
+model MerchOrder {
+  id             String           @id @default(cuid())
+  itemId         String
+  item           MerchItem        @relation(fields: [itemId], references: [id])
+  memberId       String?
+  member         Member?          @relation(fields: [memberId], references: [id])
+  name           String // nombre de quien pide, por si no hay ficha de socio
+  phone          String?
+  size           String?
+  color          String?
+  qty            Int              @default(1)
+  note           String?
+  status         MerchOrderStatus @default(PEDIDO)
+  amount         Decimal?         @db.Decimal(12, 2) // cobrado al entregar
+  cashMovementId String? // cobro registrado en caja
+  createdById    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([status, createdAt])
+  @@index([itemId])
+}
+
+// ───────────────────────── Becas ─────────────────────────
+
+enum ScholarshipStatus {
+  PENDIENTE // la pidió el socio, falta evaluarla
+  EN_EVALUACION
+  OTORGADA
+  RECHAZADA
+  CANCELADA
+}
+
+/// Convocatoria de becas: la política que lee el socio y el período en que se puede postular.
+model Scholarship {
+  id           String    @id @default(cuid())
+  title        String
+  summary      String?
+  /// La política completa, tal como la aprueba la comisión
+  policy       String
+  /// Requisitos, uno por renglón
+  requirements String[]
+  /// Si la beca es de un área puntual
+  activityId   String?
+  activity     Activity? @relation(fields: [activityId], references: [id])
+  season       String?
+  /// Período de postulación: fuera de estas fechas no se recibe nada
+  openFrom     DateTime?
+  openTo       DateTime?
+  /// Cuántas becas hay para otorgar (informativo)
+  slots        Int?
+  published    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  applications ScholarshipApplication[]
+
+  @@index([published, openFrom])
+}
+
+/// Solicitud de beca de un socio (para sí o para alguien de su grupo familiar).
+model ScholarshipApplication {
+  id            String            @id @default(cuid())
+  scholarshipId String
+  scholarship   Scholarship       @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  memberId      String
+  member        Member            @relation(fields: [memberId], references: [id])
+  /// Usuario que la presentó (el socio desde su portal)
+  requestedById String?
+  /// Actividad para la que la pide
+  groupId       String?
+  group         ActivityGroup?    @relation(fields: [groupId], references: [id])
+  reason        String
+  /// Situación del grupo familiar, lo que el socio quiera contar
+  situation     String?
+  status        ScholarshipStatus @default(PENDIENTE)
+  /// Porcentaje otorgado (0-100)
+  percent       Int?
+  /// Resolución o pedido de información del club
+  notes         String?
+  decidedAt     DateTime?
+  decidedById   String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@unique([scholarshipId, memberId])
+  @@index([status])
+}
+
+// ───────────────────────── Reconstrucción / obras grandes ─────────────────────────
+
+enum RebuildKind {
+  GESTION // trámites, seguro, permisos, presupuestos
+  MATERIAL // lo que hay que comprar o conseguir donado
+  TRABAJO // manos: jornadas, oficios
+  EQUIPAMIENTO // lo que había adentro y hay que reponer
+  DINERO // campañas, subsidios, rifas
+  OTRO
+}
+
+enum RebuildStatus {
+  PENDIENTE
+  EN_CURSO
+  COMPROMETIDO // alguien se hizo cargo, falta concretarlo
+  RESUELTO
+  CANCELADO
+}
+
+enum RebuildOfferStatus {
+  OFRECIDO // el socio se ofreció
+  CONFIRMADO // el club lo tomó
+  RECIBIDO // ya llegó / se hizo
+  CANCELADO
+}
+
+/// Una obra grande del club con su plan de acción: la reconstrucción del Náutico, por ejemplo.
+model Rebuild {
+  id         String    @id @default(cuid())
+  slug       String    @unique
+  title      String
+  summary    String?
+  /// Qué pasó y en qué estamos, para contarle al socio
+  story      String
+  activityId String?
+  activity   Activity? @relation(fields: [activityId], references: [id])
+  published  Boolean   @default(false)
+  targetDate DateTime?
+  /// Meta de recaudación, si hay campaña
+  goalAmount Decimal?  @db.Decimal(12, 2)
+  /// A quién escribirle para ayudar
+  contact    String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  items RebuildItem[]
+}
+
+/// Cada cosa que hay que hacer o conseguir. El plan es la lista agrupada por etapa.
+model RebuildItem {
+  id            String        @id @default(cuid())
+  rebuildId     String
+  rebuild       Rebuild       @relation(fields: [rebuildId], references: [id], onDelete: Cascade)
+  /// Etapa del plan: "1. Urgente", "2. Seguro y peritaje", "3. Proyecto"…
+  stage         String
+  kind          RebuildKind   @default(OTRO)
+  title         String
+  detail        String?
+  /// Cantidad en texto libre: "12 chapas", "3 jornadas de 6 personas"
+  qty           String?
+  estimatedCost Decimal?      @db.Decimal(12, 2)
+  /// Responsable dentro del club
+  owner         String?
+  dueDate       DateTime?
+  status        RebuildStatus @default(PENDIENTE)
+  order         Int           @default(0)
+  /// Las gestiones internas pueden no mostrarse en el portal
+  public        Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  offers RebuildOffer[]
+
+  @@index([rebuildId, order])
+}
+
+/// Un socio (o un vecino) se ofrece a cubrir algo de la lista.
+model RebuildOffer {
+  id        String             @id @default(cuid())
+  itemId    String
+  item      RebuildItem        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  memberId  String?
+  member    Member?            @relation(fields: [memberId], references: [id])
+  name      String
+  phone     String?
+  note      String?
+  amount    Decimal?           @db.Decimal(12, 2)
+  status    RebuildOfferStatus @default(OFRECIDO)
+  createdAt DateTime           @default(now())
+
+  @@index([itemId])
 }

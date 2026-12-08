@@ -53,7 +53,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         </label>
         <label className="text-xs text-muted">Desde<input className="input w-40" type="date" name="desde" defaultValue={sp.desde} /></label>
         <label className="text-xs text-muted">Hasta<input className="input w-40" type="date" name="hasta" defaultValue={sp.hasta} /></label>
-        <label className="text-xs text-muted">Buscar<input className="input w-48" name="q" placeholder="Código o ID" defaultValue={sp.q} /></label>
+        <label className="text-xs text-muted">Buscar<input className="input w-48" name="q" placeholder="Código o ID" defaultValue={sp.q} maxLength={200} /></label>
         <button className="btn btn-ghost">Filtrar</button>
         <Link href="/admin/auditoria" className="btn btn-ghost">Limpiar</Link>
         <span className="ml-auto text-sm text-muted">{total.toLocaleString("es-AR")} {total === 1 ? "registro" : "registros"}</span>

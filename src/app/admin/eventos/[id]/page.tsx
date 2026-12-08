@@ -63,20 +63,20 @@ export default async function EventDetail({ params }: { params: Promise<{ id: st
       <details className="card">
         <summary className="cursor-pointer font-medium text-brand">Editar evento</summary>
         <ActionForm action={saveEvent.bind(null, e.id)} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-          <Field label="Título" className="sm:col-span-2"><input className="input" name="title" defaultValue={e.title} required /></Field>
+          <Field label="Título" className="sm:col-span-2"><input className="input" name="title" defaultValue={e.title} required maxLength={200} /></Field>
           <Field label="Tipo"><select className="input" name="kind" defaultValue={e.kind}>{Object.entries(EVENT_KIND).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
           <Field label="Área"><select className="input" name="activityId" defaultValue={e.activityId ?? ""}><option value="">General del club</option>{activities.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
-          <Field label="Comienza"><input className="input" type="datetime-local" name="startAt" defaultValue={dtLocal(e.startAt)} required /></Field>
-          <Field label="Termina"><input className="input" type="datetime-local" name="endAt" defaultValue={dtLocal(e.endAt)} /></Field>
-          <Field label="Lugar" className="sm:col-span-2"><input className="input" name="location" defaultValue={e.location ?? ""} /></Field>
-          <Field label="Bajada corta" className="sm:col-span-2 lg:col-span-4"><input className="input" name="summary" defaultValue={e.summary ?? ""} /></Field>
-          <Field label="Descripción" className="sm:col-span-2 lg:col-span-4"><textarea className="input" name="description" rows={3} defaultValue={e.description ?? ""} /></Field>
+          <Field label="Comienza"><input className="input" type="datetime-local" name="startAt" defaultValue={dtLocal(e.startAt)} required maxLength={200} /></Field>
+          <Field label="Termina"><input className="input" type="datetime-local" name="endAt" defaultValue={dtLocal(e.endAt)} maxLength={200} /></Field>
+          <Field label="Lugar" className="sm:col-span-2"><input className="input" name="location" defaultValue={e.location ?? ""} maxLength={200} /></Field>
+          <Field label="Bajada corta" className="sm:col-span-2 lg:col-span-4"><input className="input" name="summary" defaultValue={e.summary ?? ""} maxLength={1500} /></Field>
+          <Field label="Descripción" className="sm:col-span-2 lg:col-span-4"><textarea className="input" name="description" rows={3} defaultValue={e.description ?? ""} maxLength={1500} /></Field>
           <Field label="Instalación vinculada"><select className="input" name="facilityId" defaultValue={e.facilityId ?? ""}><option value="">—</option>{facilities.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></Field>
-          <Field label="Link externo"><input className="input" name="linkUrl" defaultValue={e.linkUrl ?? ""} /></Field>
+          <Field label="Link externo"><input className="input" name="linkUrl" defaultValue={e.linkUrl ?? ""} maxLength={500} /></Field>
           <Field label={e.imageFileId ? "Reemplazar imagen" : "Imagen"}><input className="text-sm" type="file" name="file" accept="image/jpeg,image/png,image/webp" /></Field>
           <Field label="Voluntarios necesarios"><input className="input" type="number" name="volunteersNeeded" defaultValue={e.volunteersNeeded ?? ""} /></Field>
-          <Field label="Convocatoria" className="sm:col-span-2 lg:col-span-4"><input className="input" name="volunteerCall" defaultValue={e.volunteerCall ?? ""} /></Field>
-          <Field label="Tareas para elegir (una por línea)" className="sm:col-span-2"><textarea className="input font-mono" name="volunteerRoles" rows={3} defaultValue={e.volunteerRoles.join("\n")} /></Field>
+          <Field label="Convocatoria" className="sm:col-span-2 lg:col-span-4"><input className="input" name="volunteerCall" defaultValue={e.volunteerCall ?? ""} maxLength={1500} /></Field>
+          <Field label="Tareas para elegir (una por línea)" className="sm:col-span-2"><textarea className="input font-mono" name="volunteerRoles" rows={3} defaultValue={e.volunteerRoles.join("\n")} maxLength={1500} /></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="needsVolunteers" defaultChecked={e.needsVolunteers} /> Buscamos voluntarios</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked={e.published} /> Publicado</label>
         </ActionForm>

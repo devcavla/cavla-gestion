@@ -21,7 +21,11 @@ const groupSchema = z.object({
   startDate: optDate,
   endDate: optDate,
   enrollmentUrl: optStr,
+  enrollFrom: optDate,
+  enrollTo: optDate,
+  enrollNote: optStr,
   membersOnly: checkbox,
+  selfEnroll: checkbox,
   active: checkbox,
 });
 
@@ -97,21 +101,26 @@ export async function removeSlot(slotId: string, _: ActionState) {
   });
 }
 
+/** Suma un alumno a la lista del grupo. Se lo busca por nº de socio o por DNI. */
 export async function enroll(groupId: string, _: ActionState, fd: FormData) {
   return run(async () => {
     const u = await requirePermission("schedules.manage", { action: true });
     const g = await groupInScope(groupId, u);
-    const number = z.coerce.number().int().positive().parse(fd.get("number"));
-    const m = await db.member.findUnique({ where: { number } });
-    if (!m) throw new UserError(`No existe el socio nº ${number}`);
+    const q = String(fd.get("q") ?? fd.get("number") ?? "").replace(/\D/g, "");
+    if (!q) throw new UserError("Escribí el nº de socio o el DNI");
+    // Hasta 5 cifras lo tomamos como nº de socio; de 6 en adelante, como DNI
+    const m = q.length >= 6 ? await db.member.findUnique({ where: { dni: q } }) : await db.member.findUnique({ where: { number: Number(q) } });
+    if (!m) throw new UserError(q.length >= 6 ? `No hay ninguna ficha con DNI ${q}. Si es nuevo, cargalo en Socios → Nuevo socio o Alta masiva.` : `No existe el socio nº ${q}`);
     if (m.status !== "ACTIVO") throw new UserError(`El socio está ${m.status}`);
     if (g.capacity) {
       const n = await db.enrollment.count({ where: { groupId } });
       if (n >= g.capacity) throw new UserError("Grupo completo");
     }
+    if (await db.enrollment.findUnique({ where: { groupId_memberId: { groupId, memberId: m.id } } })) throw new UserError(`${m.firstName} ${m.lastName} ya está en la lista`);
     await db.enrollment.create({ data: { groupId, memberId: m.id } });
     await audit(u.id, "enrollment.create", "ActivityGroup", groupId, { memberId: m.id });
     revalidatePath(`/admin/horarios/${groupId}`);
+    revalidatePath(`/admin/horarios/${groupId}/asistencia`);
     return `${m.firstName} ${m.lastName} inscripto`;
   });
 }

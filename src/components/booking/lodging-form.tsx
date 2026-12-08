@@ -33,7 +33,7 @@ export function LodgingForm({
 
   return (
     <form action={formAction} className="space-y-6">
-      <input type="text" name="website" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden />
+      <input type="text" name="website" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden maxLength={500} />
       <section className="card space-y-3">
         <h2 className="h2">1. Elegí la fecha</h2>
         <p className="text-xs text-muted">Un pernocte por grupo. Lugares libres por noche (colchones):</p>
@@ -71,9 +71,9 @@ export function LodgingForm({
           {guests.map((g, i) => (
             <div key={i} className="grid grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-2 items-end border-b border-border pb-2">
               <label className="col-span-2 sm:col-span-1"><span className="label">Nombre y apellido</span>
-                <input className="input" name="guest_name" value={g.fullName} onChange={(e) => set(i, { fullName: e.target.value })} required /></label>
+                <input className="input" name="guest_name" value={g.fullName} onChange={(e) => set(i, { fullName: e.target.value })} required maxLength={200} /></label>
               <label><span className="label">DNI</span>
-                <input className="input" name="guest_dni" inputMode="numeric" value={g.dni} onChange={(e) => set(i, { dni: e.target.value.replace(/\D/g, "") })} required /></label>
+                <input className="input" name="guest_dni" inputMode="numeric" value={g.dni} onChange={(e) => set(i, { dni: e.target.value.replace(/\D/g, "") })} required maxLength={20} /></label>
               <label><span className="label">Socio</span>
                 <select className="input" name="guest_aff" value={g.affiliation} onChange={(e) => set(i, { affiliation: e.target.value as Guest["affiliation"] })}>
                   <option value="NINGUNA">No socio</option><option value="CAVLA">Socio CAVLA</option><option value="CAB">Socio CAB</option>
@@ -92,10 +92,10 @@ export function LodgingForm({
 
       <section className="card grid sm:grid-cols-3 gap-3">
         <h2 className="h2 sm:col-span-3">3. Responsable de la reserva</h2>
-        <label><span className="label">Nombre y apellido</span><input className="input" name="contactName" defaultValue={contact?.name} required /></label>
-        <label><span className="label">Teléfono (WhatsApp)</span><input className="input" name="contactPhone" defaultValue={contact?.phone} required /></label>
-        <label><span className="label">Email</span><input className="input" type="email" name="contactEmail" defaultValue={contact?.email} /></label>
-        <label className="sm:col-span-3"><span className="label">Comentarios</span><input className="input" name="notes" /></label>
+        <label><span className="label">Nombre y apellido</span><input className="input" name="contactName" defaultValue={contact?.name} required maxLength={200} /></label>
+        <label><span className="label">Teléfono (WhatsApp)</span><input className="input" name="contactPhone" defaultValue={contact?.phone} required maxLength={200} /></label>
+        <label><span className="label">Email</span><input className="input" type="email" name="contactEmail" defaultValue={contact?.email} maxLength={200} /></label>
+        <label className="sm:col-span-3"><span className="label">Comentarios</span><input className="input" name="notes" maxLength={1500} /></label>
       </section>
 
       <section className="card space-y-3">

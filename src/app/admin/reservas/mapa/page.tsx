@@ -22,9 +22,9 @@ export default async function MapPage() {
       <ReservasTabs u={u} active="/admin/reservas/mapa" />
       <LocationCard name={f.name} lat={f.lat} lng={f.lng} address={f.address} />
       <ActionForm action={saveFacilityLocation.bind(null, f.id)} className="card grid sm:grid-cols-4 gap-3">
-        <Field label="Latitud"><input className="input font-mono" name="lat" defaultValue={f.lat ?? ""} required /></Field>
-        <Field label="Longitud"><input className="input font-mono" name="lng" defaultValue={f.lng ?? ""} required /></Field>
-        <Field label="Dirección / referencia" className="sm:col-span-2"><input className="input" name="address" defaultValue={f.address ?? ""} /></Field>
+        <Field label="Latitud"><input className="input font-mono" name="lat" defaultValue={f.lat ?? ""} required maxLength={200} /></Field>
+        <Field label="Longitud"><input className="input font-mono" name="lng" defaultValue={f.lng ?? ""} required maxLength={200} /></Field>
+        <Field label="Dirección / referencia" className="sm:col-span-2"><input className="input" name="address" defaultValue={f.address ?? ""} maxLength={500} /></Field>
       </ActionForm>
       <ActionForm action={uploadFacilityMap.bind(null, f.id)} submit={f.mapFileId ? "Reemplazar imagen" : "Subir imagen"} className="card flex flex-wrap items-end gap-3">
         <div>
@@ -55,7 +55,7 @@ export default async function MapPage() {
                 <td className="font-semibold">{x.kind === "COURT" ? "🏐" : x.number}</td>
                 <td colSpan={5}>
                   <ActionForm action={saveUnit.bind(null, x.id)} submit="Guardar" submitClass="btn btn-ghost btn-sm" className="flex flex-wrap items-center gap-3">
-                    <input className="input w-48" name="label" defaultValue={x.label ?? ""} placeholder="Nombre" />
+                    <input className="input w-48" name="label" defaultValue={x.label ?? ""} placeholder="Nombre" maxLength={200} />
                     <input className="input w-24" type="number" name="maxPeople" defaultValue={x.maxPeople ?? ""} placeholder="Máx pers." />
                     <label className="text-sm flex items-center gap-1"><input type="checkbox" name="hasGrill" defaultChecked={x.hasGrill} /> Parrilla</label>
                     <label className="text-sm flex items-center gap-1"><input type="checkbox" name="membersOnly" defaultChecked={x.membersOnly} /> Sólo socios</label>

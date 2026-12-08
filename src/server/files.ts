@@ -18,7 +18,7 @@ export async function uploadFile(entity: FileEntity, entityId: string, _: Action
     if (file.size > MAX_FILE_BYTES) throw new UserError("Máximo 10 MB");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const type = sniff(bytes);
-    if (!type) throw new UserError("Formato no permitido (PDF, JPG, PNG o WEBP)");
+    if (!type) throw new UserError("Formato no permitido (PDF, DOCX, JPG, PNG o WEBP)");
     const key = await putObject(entity.toLowerCase(), entityId, file.name, type, bytes);
     const f = await db.fileObject.create({
       data: { key, filename: file.name.slice(0, 200), contentType: type, size: file.size, entity, entityId, category: String(fd.get("category") ?? "") || null, uploadedById: u.id },

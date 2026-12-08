@@ -51,17 +51,17 @@ export function ParcelAssign({ units, mapUrl, date, action, staff, basePath, rat
           <>
             <label className="block"><span className="label">Nº de socio responsable</span><input className="input" type="number" name="memberNumber" placeholder="Si es socio" /></label>
             <p className="text-xs text-muted">Si no es socio, completá:</p>
-            <label className="block"><span className="label">Nombre y apellido</span><input className="input" name="contactName" /></label>
+            <label className="block"><span className="label">Nombre y apellido</span><input className="input" name="contactName" maxLength={200} /></label>
             <div className="grid grid-cols-2 gap-2">
-              <label><span className="label">DNI</span><input className="input" name="contactDni" inputMode="numeric" /></label>
-              <label><span className="label">Teléfono</span><input className="input" name="contactPhone" /></label>
+              <label><span className="label">DNI</span><input className="input" name="contactDni" inputMode="numeric" maxLength={200} /></label>
+              <label><span className="label">Teléfono</span><input className="input" name="contactPhone" maxLength={200} /></label>
             </div>
           </>
         )}
-        {!staff && <label className="block"><span className="label">Teléfono de contacto</span><input className="input" name="contactPhone" /></label>}
+        {!staff && <label className="block"><span className="label">Teléfono de contacto</span><input className="input" name="contactPhone" maxLength={200} /></label>}
         <label className="block"><span className="label">Cantidad de personas</span><input className="input" type="number" name="people" min={1} defaultValue={court ? 8 : 4} key={`p-${unitId}`} required /></label>
         {unit?.hasGrill && !court && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="useGrill" /> Agregar parrilla (adicional {fmt(staff ? rates.grill : rates.grillSocio)}{staff ? ` / socio ${fmt(rates.grillSocio)}` : ""})</label>}
-        <label className="block"><span className="label">Notas</span><input className="input" name="notes" /></label>
+        <label className="block"><span className="label">Notas</span><input className="input" name="notes" maxLength={1500} /></label>
         <p className="text-xs text-muted">{court ? `Cancha por hora: socio ${fmt(rates.courtSocio)}${staff ? ` · no socio ${fmt(rates.court)}` : ""}` : `Parcela por día: socio ${fmt(rates.socio)}${staff ? ` · no socio ${fmt(rates.noSocio)}` : ""}`}</p>
         <button className="btn btn-accent w-full justify-center" disabled={!unitId || pending}>{pending ? "Guardando…" : court ? "Reservar cancha" : "Asignar parcela"}</button>
         {state?.error && <p className="text-sm text-danger">{state.error}</p>}

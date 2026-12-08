@@ -13,8 +13,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/s3", () => ({ putObject: vi.fn(async () => "k"), deleteObject: vi.fn(), MAX_FILE_BYTES: 10 * 1024 * 1024 }));
 
 const db = vi.hoisted(() => {
-  const m = () => ({ findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), upsert: vi.fn(), delete: vi.fn(), updateMany: vi.fn() });
-  return { user: m(), role: m(), activity: m(), staff: m(), staffActivity: m(), member: m(), activityGroup: m(), scheduleSlot: m(), enrollment: m(), fileObject: m(), auditLog: m(), booking: m(), payment: m(), guest: m(), facility: m(), unit: m(), inventoryItem: m(), inventoryLoan: m(), inventoryMovement: m(), classSession: m(), attendance: m(), $transaction: vi.fn() };
+  const m = () => ({ findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn(), create: vi.fn(), createMany: vi.fn(), update: vi.fn(), upsert: vi.fn(), delete: vi.fn(), updateMany: vi.fn(), aggregate: vi.fn(), groupBy: vi.fn() });
+  return { user: m(), role: m(), activity: m(), objective: m(), clubUpdate: m(), clubEvent: m(), scheduleSlot2: m(), staff: m(), staffActivity: m(), member: m(), activityGroup: m(), scheduleSlot: m(), enrollment: m(), fileObject: m(), auditLog: m(), booking: m(), payment: m(), guest: m(), facility: m(), unit: m(), inventoryItem: m(), inventoryLoan: m(), inventoryMovement: m(), classSession: m(), attendance: m(), $transaction: vi.fn() };
 });
 vi.mock("@/lib/db", () => ({ db }));
 
@@ -22,6 +22,10 @@ const { saveStaffActivity, saveStaff } = await import("@/server/staff");
 const { uploadFile } = await import("@/server/files");
 const { saveUser } = await import("@/server/users");
 const { enroll, addSlot } = await import("@/server/schedules");
+const { bulkMembers } = await import("@/server/members");
+const { saveObjective, deleteObjective } = await import("@/server/objectives");
+const { requestEnrollment, decideEnrollment } = await import("@/server/enrollments");
+const { saveAttendance } = await import("@/server/attendance");
 const { loginAction } = await import("@/server/auth-actions");
 const { saveRole } = await import("@/server/users");
 const { saveActivity } = await import("@/server/activities");
@@ -469,5 +473,277 @@ describe("Rampa", () => {
   it("excedente sólo sobre maniobras confirmadas y con permiso de pagos", async () => {
     await loginAs(makeUser({ roleKey: "RESERVAS", permissions: ["bookings.manage"] }));
     expect((await bk.addRampExtra("r1", undefined, fd({ blocks: "1" })))?.error).toMatch(/permiso/);
+  });
+});
+
+describe("alta masiva de socios", () => {
+  const admin = makeUser();
+  const planilla = "Pérez\tJuana\t52176985\t14/03/2016\nSinNombre\t\t51840222\nGómez\tTomás\t12";
+
+  beforeEach(() => {
+    db.member.aggregate.mockResolvedValue({ _max: { number: 1000 } });
+    db.member.findMany.mockResolvedValue([]);
+    db.member.createMany.mockResolvedValue({ count: 1 });
+    db.enrollment.findMany.mockResolvedValue([]);
+    db.enrollment.createMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("sin permiso de socios no carga nada", async () => {
+    await loginAs(makeUser({ roleKey: "PROFESOR", permissions: ["schedules.read"] }));
+    const r = await bulkMembers(undefined, fd({ rows: planilla, category: "No socio" }));
+    expect(r?.error).toMatch(/permiso/);
+    expect(db.member.createMany).not.toHaveBeenCalled();
+  });
+
+  it("la vista previa no escribe: sólo dice qué haría", async () => {
+    await loginAs(admin);
+    const r = await bulkMembers(undefined, fd({ rows: planilla, category: "No socio" }));
+    expect(db.member.createMany).not.toHaveBeenCalled();
+    expect(r?.rows?.map((x) => x.state)).toEqual(["nueva", "error", "error"]);
+    expect(r?.rows?.[0].number).toBe(1001);
+    expect(r?.done).toBeFalsy();
+  });
+
+  it("al confirmar crea sólo las filas válidas, numerándolas desde la última", async () => {
+    await loginAs(admin);
+    const r = await bulkMembers(undefined, fd({ rows: planilla, category: "No socio", confirm: "on" }));
+    expect(r?.error).toBeUndefined();
+    expect(db.member.createMany).toHaveBeenCalledTimes(1);
+    const data = db.member.createMany.mock.calls[0][0].data;
+    expect(data).toHaveLength(1);
+    expect(data[0]).toMatchObject({ number: 1001, firstName: "Juana", lastName: "Pérez", dni: "52176985", category: "No socio", status: "ACTIVO" });
+    expect(r?.done).toBe(true);
+  });
+
+  it("a quien ya tiene ficha no se le toca nada", async () => {
+    await loginAs(admin);
+    db.member.findMany.mockResolvedValue([{ id: "m1", dni: "52176985", number: 7, firstName: "Juana", lastName: "Pérez" }]);
+    const r = await bulkMembers(undefined, fd({ rows: "Pérez\tJuana\t52176985", category: "Activo" }));
+    expect(r?.rows?.[0]).toMatchObject({ state: "existente", number: 7 });
+    expect(db.member.createMany).not.toHaveBeenCalled();
+    // y si ya están todos y no hay grupo, no hay nada que hacer
+    expect((await bulkMembers(undefined, fd({ rows: "Pérez\tJuana\t52176985", category: "Activo", confirm: "on" })))?.error).toMatch(/nada para cargar/);
+  });
+
+  it("no pasa del cupo del grupo", async () => {
+    await loginAs(admin);
+    db.activityGroup.findUnique.mockResolvedValue({ id: "g1", activityId: "colonia", name: "Colonia", capacity: 5, _count: { enrollments: 5 } });
+    const r = await bulkMembers(undefined, fd({ rows: "Pérez\tJuana\t52176985", category: "No socio", groupId: "g1", confirm: "on" }));
+    expect(r?.error).toMatch(/No entran/);
+    expect(db.member.createMany).not.toHaveBeenCalled();
+  });
+
+  it("inscribe en el grupo a los que se crean", async () => {
+    await loginAs(admin);
+    db.activityGroup.findUnique.mockResolvedValue({ id: "g1", activityId: "colonia", name: "Colonia", capacity: null, _count: { enrollments: 0 } });
+    db.member.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "m9" }]);
+    const r = await bulkMembers(undefined, fd({ rows: "Pérez\tJuana\t52176985", category: "No socio", groupId: "g1", confirm: "on" }));
+    expect(r?.error).toBeUndefined();
+    expect(db.enrollment.createMany).toHaveBeenCalledWith({ data: [{ groupId: "g1", memberId: "m9" }], skipDuplicates: true });
+  });
+});
+
+describe("plan del club: objetivos alineados", () => {
+  const admin = makeUser();
+  const base = { code: "ESQ-9", title: "Objetivo de prueba", status: "EN_CURSO", active: "on" };
+
+  it("un objetivo de área no puede quedar suelto", async () => {
+    await loginAs(admin);
+    const r = await saveObjective(null, undefined, fd({ ...base, activityId: "ski" }));
+    expect(r?.error).toMatch(/se alinea/i);
+    expect(db.objective.create).not.toHaveBeenCalled();
+  });
+
+  it("sólo se alinea a un objetivo general del club", async () => {
+    await loginAs(admin);
+    db.objective.findUnique.mockResolvedValue({ id: "o2", activityId: "nautica" }); // el padre es de un área
+    const r = await saveObjective(null, undefined, fd({ ...base, activityId: "ski", parentId: "o2" }));
+    expect(r?.error).toMatch(/general del club/i);
+    expect(db.objective.create).not.toHaveBeenCalled();
+  });
+
+  it("un objetivo del club no cuelga de otro", async () => {
+    await loginAs(admin);
+    const r = await saveObjective(null, undefined, fd({ ...base, code: "C9", parentId: "o1" }));
+    expect(r?.error).toMatch(/no cuelga/i);
+  });
+
+  it("crea el objetivo de área bien alineado", async () => {
+    await loginAs(admin);
+    db.objective.findUnique.mockImplementation(async ({ where }: { where: { id?: string; code?: string } }) =>
+      where.id === "o1" ? { id: "o1", activityId: null } : null);
+    db.objective.create.mockResolvedValue({ id: "nuevo" });
+    const r = await saveObjective(null, undefined, fd({ ...base, activityId: "ski", parentId: "o1" }));
+    expect(r?.error).toBeUndefined();
+    expect(db.objective.create.mock.calls[0][0].data).toMatchObject({ code: "ESQ-9", activityId: "ski", parentId: "o1" });
+  });
+
+  it("no borra un objetivo con historia: se cancela", async () => {
+    await loginAs(admin);
+    db.objective.findUniqueOrThrow.mockResolvedValue({ id: "o1", code: "C1", activityId: null, _count: { children: 0, updates: 3, events: 1 } });
+    const r = await deleteObjective("o1", undefined);
+    expect(r?.error).toMatch(/Cancelado/);
+    expect(db.objective.delete).not.toHaveBeenCalled();
+  });
+
+  it("sin club.manage no se tocan los objetivos", async () => {
+    await loginAs(makeUser({ roleKey: "COORDINADOR", permissions: ["schedules.read"] }));
+    expect((await saveObjective(null, undefined, fd({ ...base, code: "C9" })))?.error).toMatch(/permiso/);
+  });
+});
+
+describe("inscripción desde el portal del socio", () => {
+  const socio = makeUser({ id: "u9", roleKey: "SOCIO", permissions: [], memberId: "m1" });
+  const grupo = { id: "g1", name: "Ski Infantil", activityId: "ski", active: true, selfEnroll: true, capacity: 10, activity: { name: "Escuela de Ski" } };
+
+  beforeEach(() => {
+    // Grupo familiar: el socio m1 y su hijo m2
+    db.member.findUniqueOrThrow.mockImplementation(async ({ where }: { where: { id: string } }) =>
+      where.id === "m1" ? { id: "m1", holderId: null, number: 10, firstName: "José", lastName: "P" } : { id: "m2", holderId: "m1", firstName: "Juan", lastName: "P", emergencyContact: null, healthNotes: null });
+    db.member.findMany.mockResolvedValue([{ id: "m1" }, { id: "m2" }]);
+    db.enrollment.findUnique.mockResolvedValue(null);
+    db.enrollment.findFirst.mockResolvedValue(null);
+    db.enrollment.count.mockResolvedValue(0);
+    db.member.aggregate.mockResolvedValue({ _max: { number: 1000 } });
+  });
+
+  it("no deja anotarse en un grupo que no abrió inscripción", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue({ ...grupo, selfEnroll: false });
+    const r = await requestEnrollment("g1", undefined, fd({ memberId: "m2" }));
+    expect(r?.error).toMatch(/no toma inscripciones/i);
+    expect(db.enrollment.create).not.toHaveBeenCalled();
+  });
+
+  it("no deja anotar a alguien que no es del grupo familiar", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue(grupo);
+    const r = await requestEnrollment("g1", undefined, fd({ memberId: "ajeno" }));
+    expect(r?.error).toMatch(/grupo familiar/i);
+    expect(db.enrollment.create).not.toHaveBeenCalled();
+  });
+
+  it("respeta el cupo contando los pedidos pendientes", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue(grupo);
+    db.member.findUniqueOrThrow.mockResolvedValue({ id: "m2", firstName: "Juan", lastName: "P", birthDate: new Date("2016-03-14"), status: "ACTIVO", emergencyContact: "x", healthNotes: null });
+    db.enrollment.count.mockResolvedValue(10);
+    const r = await requestEnrollment("g1", undefined, fd({ memberId: "m2" }));
+    expect(r?.error).toMatch(/completo/i);
+  });
+
+  it("el pedido del socio queda PENDIENTE, no inscripto", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue({ ...grupo, ageMin: 4, ageMax: 10 });
+    db.member.findUniqueOrThrow.mockResolvedValue({ id: "m2", firstName: "Juan", lastName: "P", birthDate: new Date("2018-03-14"), status: "ACTIVO", emergencyContact: null, healthNotes: null });
+    const r = await requestEnrollment("g1", undefined, fd({ memberId: "m2", note: "va con el hermano", emergencyContact: "José 2944-551234" }));
+    expect(r?.error).toBeUndefined();
+    expect(db.enrollment.upsert.mock.calls[0][0].create).toMatchObject({ groupId: "g1", memberId: "m2", status: "PENDIENTE", requestedById: "u9" });
+    // y completa el contacto de emergencia en la ficha
+    expect(db.member.update.mock.calls[0][0].data).toMatchObject({ emergencyContact: "José 2944-551234" });
+  });
+
+  it("no anota a un adulto en un grupo de 4 a 10 años", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue({ ...grupo, ageMin: 4, ageMax: 10 });
+    db.member.findUniqueOrThrow.mockResolvedValue({ id: "m1", firstName: "José", lastName: "P", birthDate: new Date("1980-05-05"), status: "ACTIVO", emergencyContact: "mamá 2944", healthNotes: null });
+    const r = await requestEnrollment("g1", undefined, fd({ memberId: "m1", emergencyContact: "x" }));
+    expect(r?.error).toMatch(/de 4 a 10 años/);
+    expect(db.enrollment.upsert).not.toHaveBeenCalled();
+  });
+
+  it("si el grupo tiene edades y no hay fecha de nacimiento, no lo deja pasar", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue({ ...grupo, ageMin: 4, ageMax: 10 });
+    db.member.findUniqueOrThrow.mockResolvedValue({ id: "m2", firstName: "Juan", lastName: "P", birthDate: null, status: "ACTIVO", emergencyContact: "x", healthNotes: null });
+    expect((await requestEnrollment("g1", undefined, fd({ memberId: "m2" })))?.error).toMatch(/fecha de nacimiento/i);
+  });
+
+  it("exige contacto de emergencia", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue(grupo);
+    db.member.findUniqueOrThrow.mockResolvedValue({ id: "m2", firstName: "Juan", lastName: "P", birthDate: new Date("2016-03-14"), status: "ACTIVO", emergencyContact: null, healthNotes: null });
+    expect((await requestEnrollment("g1", undefined, fd({ memberId: "m2" })))?.error).toMatch(/emergencia/i);
+  });
+
+  it("no anota a un socio dado de baja o moroso", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue(grupo);
+    db.member.findUniqueOrThrow.mockResolvedValue({ id: "m2", firstName: "Juan", lastName: "P", birthDate: new Date("2016-03-14"), status: "MOROSO", emergencyContact: "x", healthNotes: null });
+    expect((await requestEnrollment("g1", undefined, fd({ memberId: "m2", emergencyContact: "x" })))?.error).toMatch(/MOROSO/);
+  });
+
+  it("si la validación falla, no crea la ficha de la persona nueva", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue({ ...grupo, ageMin: 4, ageMax: 10 });
+    db.member.findUnique.mockResolvedValue(null); // el DNI no existe
+    const r = await requestEnrollment("g1", undefined, fd({ memberId: "", firstName: "Ana", lastName: "P", dni: "52176985", birthDate: "1979-01-01", emergencyContact: "x" }));
+    expect(r?.error).toMatch(/de 4 a 10 años/);
+    expect(db.member.create).not.toHaveBeenCalled();
+  });
+
+  it("no lo anota a dos grupos de la misma actividad", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue(grupo);
+    db.member.findUniqueOrThrow.mockResolvedValue({ id: "m2", firstName: "Juan", lastName: "P", birthDate: new Date("2016-03-14"), status: "ACTIVO", emergencyContact: "x", healthNotes: null });
+    db.enrollment.findFirst.mockResolvedValue({ id: "e0", group: { name: "Ski Competencia" } });
+    const r = await requestEnrollment("g1", undefined, fd({ memberId: "m2", emergencyContact: "x" }));
+    expect(r?.error).toMatch(/ya está en Ski Competencia/);
+    expect(db.enrollment.upsert).not.toHaveBeenCalled();
+  });
+
+  it("completa la fecha de nacimiento que falta en la ficha", async () => {
+    await loginAs(socio);
+    db.activityGroup.findUnique.mockResolvedValue({ ...grupo, ageMin: 4, ageMax: 10 });
+    db.member.findUniqueOrThrow.mockResolvedValue({ id: "m2", firstName: "Juan", lastName: "P", birthDate: null, status: "ACTIVO", emergencyContact: "x", healthNotes: null });
+    const r = await requestEnrollment("g1", undefined, fd({ memberId: "m2", birthDate: "2018-03-14", emergencyContact: "x" }));
+    expect(r?.error).toBeUndefined();
+    expect(db.member.update.mock.calls[0][0].data.birthDate).toBeInstanceOf(Date);
+  });
+
+  it("un socio no puede confirmar su propia inscripción", async () => {
+    await loginAs(socio);
+    const r = await decideEnrollment("e1", true, undefined);
+    expect(r?.error).toMatch(/permiso/);
+    expect(db.enrollment.update).not.toHaveBeenCalled();
+  });
+
+  it("secretaría confirma y pasa a la lista del grupo", async () => {
+    await loginAs(makeUser());
+    db.enrollment.findUniqueOrThrow.mockResolvedValue({ id: "e1", groupId: "g1", memberId: "m2", status: "PENDIENTE", note: null, group: { id: "g1", name: "Ski", activityId: "ski", capacity: 10 }, member: { firstName: "Juan", lastName: "P" } });
+    const r = await decideEnrollment("e1", true, undefined);
+    expect(r?.error).toBeUndefined();
+    expect(db.enrollment.update.mock.calls[0][0].data).toMatchObject({ status: "CONFIRMADA" });
+  });
+});
+
+describe("asistencia: la toma el profesor de sus grupos", () => {
+  const profeOver = { id: "u7", roleKey: "PROFESOR", permissions: ["schedules.read", "attendance.take"] };
+  const grupo = (slots: { staffId: string | null }[]) => ({
+    id: "g1", activityId: "ski", activity: { tracksAttendance: true },
+    enrollments: [{ memberId: "m2" }], slots,
+  });
+
+  it("un profesor no toma asistencia de un grupo que no es suyo", async () => {
+    await loginAs(makeUser({ ...profeOver, staffId: "s1" }));
+    db.activityGroup.findUniqueOrThrow.mockResolvedValue(grupo([{ staffId: "s9" }]));
+    const r = await saveAttendance("g1", undefined, fd({ date: "2026-11-27", st_m2: "PRESENTE" }));
+    expect(r?.error).toMatch(/grupos que tenés asignados/);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("sí toma asistencia del grupo que le asignaron", async () => {
+    await loginAs(makeUser({ ...profeOver, staffId: "s1" }));
+    db.activityGroup.findUniqueOrThrow.mockResolvedValue(grupo([{ staffId: "s1" }]));
+    const r = await saveAttendance("g1", undefined, fd({ date: "2026-11-27", st_m2: "PRESENTE" }));
+    expect(r?.error).toBeUndefined();
+    expect(db.$transaction).toHaveBeenCalled();
+  });
+
+  it("secretaría y coordinación siguen pudiendo, aunque no sean el profesor del grupo", async () => {
+    await loginAs(makeUser());
+    db.activityGroup.findUniqueOrThrow.mockResolvedValue(grupo([{ staffId: "s9" }]));
+    const r = await saveAttendance("g1", undefined, fd({ date: "2026-11-27", st_m2: "AUSENTE" }));
+    expect(r?.error).toBeUndefined();
   });
 });

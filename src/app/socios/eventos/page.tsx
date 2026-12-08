@@ -44,7 +44,7 @@ export default async function Eventos() {
                   {e.needsVolunteers && !full && <span className="badge badge-accent">Buscamos voluntarios</span>}
                 </div>
                 <h2 className="h2">{e.title}</h2>
-                <p className="text-sm capitalize text-muted">🗓️ {eventDate(e.startAt, e.endAt)}</p>
+                <p className="text-sm first-letter:uppercase text-muted">🗓️ {eventDate(e.startAt, e.endAt)}</p>
                 {e.location && <p className="text-sm text-muted">📍 {e.location}</p>}
                 {e.summary && <p className="text-sm font-medium">{e.summary}</p>}
                 {e.description && <p className="text-sm whitespace-pre-line">{e.description}</p>}
@@ -75,8 +75,8 @@ export default async function Eventos() {
                             <select className="input w-56" name="role">{e.volunteerRoles.map((r) => <option key={r}>{r}</option>)}</select>
                           </label>
                         )}
-                        <label><span className="label">Teléfono</span><input className="input w-40" name="phone" /></label>
-                        <label className="flex-1 min-w-40"><span className="label">Comentario</span><input className="input" name="note" /></label>
+                        <label><span className="label">Teléfono</span><input className="input w-40" name="phone" maxLength={200} /></label>
+                        <label className="flex-1 min-w-40"><span className="label">Comentario</span><input className="input" name="note" maxLength={1500} /></label>
                       </ActionForm>
                     )}
                   </div>

@@ -6,6 +6,13 @@ import { arDay } from "@/lib/booking/rules";
 import { addDays, DAYS, money } from "@/lib/dates";
 import { getPendingTasks } from "@/lib/pending";
 import { PendingList } from "@/components/pending-list";
+import { areaObjectives, areaTimeline, OBJECTIVE_STATUS } from "@/lib/objectives";
+import { UPDATE_STATUS } from "@/lib/updates";
+import { displayDay } from "@/lib/dates";
+import { Files } from "@/components/files";
+
+// Documentos propios del área: acuerdos modelo, reglamentos, protocolos, planillas
+const DOC_CATEGORIES = ["Acuerdo / contrato", "Reglamento", "Protocolo", "Planilla", "Otro"];
 
 const FACILITY_LINK: Record<string, (slug: string) => { href: string; label: string }[]> = {
   LODGING: (slug) => [{ href: `/admin/reservas?inst=${slug}`, label: "Ver reservas" }, { href: `/admin/reservas/nueva?r=${slug}`, label: "Nueva reserva" }],
@@ -35,7 +42,7 @@ export default async function AreaHub({ params }: { params: Promise<{ id: string
 
   const [staff, groups, items, facilities, sessions] = await Promise.all([
     db.staffActivity.findMany({ where: { activityId: a.id, staff: { active: true } }, select: { level: true, certificationExpiry: true, insuranceExpiry: true } }),
-    db.activityGroup.findMany({ where: { activityId: a.id, active: true }, include: { slots: { include: { staff: true } }, _count: { select: { enrollments: true } } } }),
+    db.activityGroup.findMany({ where: { activityId: a.id, active: true }, include: { slots: { include: { staff: true } }, _count: { select: { enrollments: { where: { status: "CONFIRMADA" } } } } } }),
     db.inventoryItem.findMany({ where: { activityId: a.id, active: true }, select: { quantity: true, minQuantity: true, unitValue: true } }),
     db.facility.findMany({ where: { activityId: a.id, active: true }, orderBy: { name: "asc" } }),
     db.classSession.findMany({ where: { group: { activityId: a.id }, date: { gte: addDays(today, -30) } }, include: { attendance: { select: { status: true } } } }),
@@ -47,6 +54,7 @@ export default async function AreaHub({ params }: { params: Promise<{ id: string
     pending: await db.booking.count({ where: { facilityId: f.id, status: { in: ["REQUESTED"] } } }) + await db.payment.count({ where: { status: "PENDING", receiptFileId: { not: null }, booking: { facilityId: f.id } } }),
   })));
 
+  const [objetivos, timeline] = await Promise.all([areaObjectives(a.id), areaTimeline(a.id, { limit: 30 })]);
   const areaTasks = (await getPendingTasks(u)).filter((t) => t.area?.id === a.id);
   const limit = addDays(today, 45);
   const expiring = staff.filter((s) => (s.certificationExpiry && s.certificationExpiry <= limit) || (s.insuranceExpiry && s.insuranceExpiry <= limit)).length;
@@ -70,6 +78,28 @@ export default async function AreaHub({ params }: { params: Promise<{ id: string
         </div>
         {hasPerm(u, "activities.manage") && <Link href={`/admin/actividades/${a.id}/configurar`} className="btn btn-ghost">Configurar área</Link>}
       </div>
+
+      {objetivos.length > 0 && (
+      <section className="card space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="h2 flex-1">Objetivos del área</h2>
+          <Link href="/admin/objetivos" className="btn btn-ghost btn-sm">Plan del club</Link>
+        </div>
+        {(
+          <ul className="space-y-2 text-sm">
+            {objetivos.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center gap-2">
+                <span className="badge font-bold">{o.code}</span>
+                <span className="flex-1 min-w-44 font-medium">{o.title}</span>
+                {o.parent && <span className="text-xs text-muted">sirve a {o.parent.code} · {o.parent.title}</span>}
+                <span className={`badge ${OBJECTIVE_STATUS[o.status].cls}`}>{OBJECTIVE_STATUS[o.status].label}</span>
+                <span className="text-xs text-muted">{o._count.updates + o._count.events} {o._count.updates + o._count.events === 1 ? "acción" : "acciones"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      )}
 
       <PendingList tasks={areaTasks} showArea={false} title={`Pendientes de ${a.name}`} />
 
@@ -101,6 +131,67 @@ export default async function AreaHub({ params }: { params: Promise<{ id: string
         <Tile show={hasPerm(u, "schedules.read") && a.tracksAttendance} href={`/admin/horarios?area=${a.slug}`} title="Asistencia (30 días)" big={attPct === null ? "—" : `${attPct}%`} sub={`${sessions.length} clases registradas`} />
         <Tile show={hasPerm(u, "inventory.read")} href={`/admin/inventario?area=${a.slug}`} title="Inventario" big={items.length} sub={value ? `valor ${money(value)}` : "ítems"} warn={low ? `${low} con stock bajo` : null} />
       </section>
+
+      <section className="card space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="h2 flex-1">Línea de tiempo de {a.name}</h2>
+          {hasPerm(u, "events.manage") && <Link href="/admin/novedades" className="btn btn-ghost btn-sm">Cargar un avance</Link>}
+        </div>
+        {timeline.length === 0 ? (
+          <p className="text-sm text-muted">Todavía no hay avances cargados para esta área. Lo que se cargue en &ldquo;Lo que hacemos&rdquo; arma esta historia.</p>
+        ) : (
+          <ol className="relative ml-2 space-y-4 border-l-2 border-border pl-5">
+            {timeline.map((t) => (
+              <li key={t.id} className="relative">
+                <span className={`absolute -left-[26px] top-1.5 h-3 w-3 rounded-full ring-2 ring-surface ${t.milestone ? "bg-accent" : "bg-brand/40"}`} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted tabular-nums">{displayDay(t.happenedAt)}</span>
+                  <span className="font-medium text-sm">{t.title}</span>
+                  <span className={`badge ${UPDATE_STATUS[t.status].cls}`}>{UPDATE_STATUS[t.status].label}</span>
+                  {t.milestone && <span className="badge badge-accent">Hito</span>}
+                  {t.objective && <span className="badge" title={t.objective.title}>{t.objective.code}</span>}
+                  {t.photos.length > 0 && <span className="text-xs text-muted">{t.photos.length} {t.photos.length === 1 ? "foto" : "fotos"}</span>}
+                  {!t.published && <span className="badge badge-danger">Borrador</span>}
+                </div>
+                {t.summary && <p className="text-sm text-muted mt-0.5">{t.summary}</p>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      {hasPerm(u, "schedules.read") && groups.length > 0 && (
+        <section className="card p-0 overflow-x-auto">
+          <h2 className="h2 p-4 pb-0">Grupos y listas de alumnos</h2>
+          <table className="table">
+            <thead><tr><th>Grupo</th><th>Nivel / temporada</th><th>Alumnos</th><th /></tr></thead>
+            <tbody>
+              {groups.map((g) => (
+                <tr key={g.id}>
+                  <td><Link href={`/admin/horarios/${g.id}`} className="link">{g.name}</Link></td>
+                  <td className="text-muted">{[g.level, g.season].filter(Boolean).join(" · ") || "—"}</td>
+                  <td className={g._count.enrollments === 0 ? "text-muted" : ""}>{g._count.enrollments}{g.capacity ? ` / ${g.capacity}` : ""}</td>
+                  <td className="whitespace-nowrap flex gap-2">
+                    <Link href={`/admin/horarios/${g.id}`} className="btn btn-ghost btn-sm">Ver lista</Link>
+                    {a.tracksAttendance && hasPerm(u, "attendance.take") && g._count.enrollments > 0 && (
+                      <Link href={`/admin/horarios/${g.id}/asistencia`} className="btn btn-sm">Asistencia</Link>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {hasPerm(u, "members.manage") && (
+            <p className="text-xs text-muted px-4 pb-4">
+              Las listas se cargan desde cada grupo, o todas juntas en <Link href="/admin/socios/masivo" className="link">Socios → Alta masiva</Link>.
+            </p>
+          )}
+        </section>
+      )}
+
+      {hasPerm(u, "schedules.read") && (
+        <Files entity="Activity" entityId={a.id} canWrite={hasPerm(u, "activities.files") && hasPerm(u, "files.upload")} categories={DOC_CATEGORIES} />
+      )}
 
       {hasPerm(u, "schedules.read") && groups.length > 0 && (
         <section className="card space-y-2">

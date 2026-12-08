@@ -9,12 +9,18 @@ export default async function MyBookings() {
   const rows = await db.booking.findMany({ where: { memberId: m.id }, include: { facility: true, unit: true }, orderBy: { checkIn: "desc" }, take: 50 });
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap gap-3 items-center">
-        <h1 className="h1 flex-1">Mis reservas</h1>
-        <Link href="/socios/reservas/nueva?r=dormilon" className="btn">Reservar Dormilón</Link>
-        <Link href="/socios/reservas/nueva?r=yeti" className="btn">Reservar Yeti</Link>
-        <Link href="/socios/barlovento" className="btn btn-accent">Parcela en Barlovento</Link>
-        <Link href="/socios/rampa" className="btn btn-ghost">Turno de rampa</Link>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="h1 flex-1">Mis reservas</h1>
+          <Link href="/socios/reservas/ayuda" className="link text-sm">¿Cómo reservo?</Link>
+        </div>
+        {/* Cuatro cosas distintas para reservar: mismo peso visual y una grilla pareja */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <Link href="/socios/reservas/nueva?r=dormilon" className="btn btn-ghost justify-center text-center">Refugio Dormilón</Link>
+          <Link href="/socios/reservas/nueva?r=yeti" className="btn btn-ghost justify-center text-center">Refugio Yeti</Link>
+          <Link href="/socios/barlovento" className="btn btn-ghost justify-center text-center">Parcela en Barlovento</Link>
+          <Link href="/socios/rampa" className="btn btn-ghost justify-center text-center">Turno de rampa</Link>
+        </div>
       </div>
       <div className="card p-0 overflow-x-auto">
         <table className="table">

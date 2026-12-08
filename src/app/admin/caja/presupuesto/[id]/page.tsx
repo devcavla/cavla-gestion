@@ -122,7 +122,7 @@ export default async function BudgetDetail({ params }: { params: Promise<{ id: s
       <div className="grid lg:grid-cols-2 gap-4">
         <ActionForm action={saveBudgetNotes.bind(null, b.id)} submit={hasPerm(u, "finance.manage") ? "Guardar" : null} className="card">
           <h2 className="h2 mb-2">Notas</h2>
-          <textarea className="input" name="notes" rows={4} defaultValue={b.notes ?? ""} disabled={!hasPerm(u, "finance.manage")} placeholder="Supuestos, prioridades del año, obras previstas…" />
+          <textarea className="input" name="notes" rows={4} defaultValue={b.notes ?? ""} disabled={!hasPerm(u, "finance.manage")} placeholder="Supuestos, prioridades del año, obras previstas…" maxLength={1500} />
         </ActionForm>
 
         {canApprove && (
@@ -130,7 +130,7 @@ export default async function BudgetDetail({ params }: { params: Promise<{ id: s
             <h2 className="h2">Aprobación</h2>
             {draft ? (
               <ActionForm action={approveBudget.bind(null, b.id)} submit="Aprobar presupuesto" className="space-y-2">
-                <input className="input" name="approvedBy" placeholder="Acta o reunión (ej. Acta CD 12/2026)" required />
+                <input className="input" name="approvedBy" placeholder="Acta o reunión (ej. Acta CD 12/2026)" required maxLength={200} />
                 <p className="text-xs text-muted">Una vez aprobado queda como referencia del año y no se edita.</p>
               </ActionForm>
             ) : (

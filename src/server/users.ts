@@ -14,6 +14,7 @@ const userSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   roleId: reqStr(),
   memberNumber: optStr,
+  staffId: optStr,
   active: checkbox,
   password: z.preprocess((v) => (v == null || v === "" ? undefined : v), z.string().min(10, "Contraseña: mínimo 10 caracteres").max(200).optional()),
 });
@@ -22,7 +23,7 @@ export async function saveUser(id: string | null, _: ActionState, fd: FormData) 
   return run(async () => {
     const u = await requirePermission("users.manage", { action: true });
     const d = userSchema.parse({
-      name: fd.get("name"), email: fd.get("email"), roleId: fd.get("roleId"), memberNumber: fd.get("memberNumber"), active: fd.get("active"), password: fd.get("password"),
+      name: fd.get("name"), email: fd.get("email"), roleId: fd.get("roleId"), memberNumber: fd.get("memberNumber"), staffId: fd.get("staffId"), active: fd.get("active"), password: fd.get("password"),
     });
     const scopes = fd.getAll("scopes").map(String);
     const role = await db.role.findUniqueOrThrow({ where: { id: d.roleId } });
@@ -36,9 +37,19 @@ export async function saveUser(id: string | null, _: ActionState, fd: FormData) 
       memberId = m.id;
     }
     if (role.key === "SOCIO" && !memberId) throw new UserError("Un usuario con rol Socio debe vincularse a un nº de socio");
+
+    // Ficha de profesor: con esto ve "Mis clases" y toma asistencia de sus grupos
+    let staffId: string | null = null;
+    if (d.staffId) {
+      const st = await db.staff.findUnique({ where: { id: d.staffId } });
+      if (!st) throw new UserError("El profesor elegido no existe");
+      const ocupado = await db.user.findUnique({ where: { staffId: st.id } });
+      if (ocupado && ocupado.id !== id) throw new UserError(`${st.firstName} ${st.lastName} ya está vinculado a otro usuario`);
+      staffId = st.id;
+    }
     if (id === u.id && (!d.active || role.key !== u.role.key)) throw new UserError("No podés desactivarte ni cambiarte el rol a vos mismo");
 
-    const base = { name: d.name, email: d.email, roleId: d.roleId, memberId, active: d.active, activityScopes: { set: scopes.map((id) => ({ id })) } };
+    const base = { name: d.name, email: d.email, roleId: d.roleId, memberId, staffId, active: d.active, activityScopes: { set: scopes.map((id) => ({ id })) } };
     if (id) {
       const prev = await db.user.findUniqueOrThrow({ where: { id }, include: { role: true, activityScopes: { select: { id: true } } } });
       // No se puede editar (ni resetear la clave de) un usuario con más privilegios o fuera del propio alcance

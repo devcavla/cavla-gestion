@@ -50,7 +50,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
           {b.status === "PENDING_PAYMENT" && pay && pending > 0 && st("CONFIRMED", "Confirmar sin pago completo", "btn btn-ghost btn-sm", "¿Confirmar aunque no esté paga en su totalidad?")}
           {manage && (
             <ActionForm action={changeStatus.bind(null, b.id, "CANCELLED")} submit="Cancelar" submitClass="btn btn-danger btn-sm" confirm="¿Cancelar la reserva y liberar el lugar?" className="inline-flex gap-2 items-end">
-              <input className="input w-56" name="reason" placeholder="Motivo (opcional)" />
+              <input className="input w-56" name="reason" placeholder="Motivo (opcional)" maxLength={1500} />
             </ActionForm>
           )}
         </div>
@@ -197,7 +197,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
       <div className="grid lg:grid-cols-2 gap-4">
         <ActionForm action={saveBookingNotes.bind(null, b.id)} submit={manage ? "Guardar notas" : null} className="card">
           <h2 className="h2 mb-2">Notas internas</h2>
-          <textarea className="input" name="notes" rows={4} defaultValue={b.notes ?? ""} disabled={!manage} />
+          <textarea className="input" name="notes" rows={4} defaultValue={b.notes ?? ""} disabled={!manage} maxLength={1500} />
         </ActionForm>
         <Files entity="Booking" entityId={b.id} canWrite={manage && hasPerm(u, "files.upload")} categories={["Comprobante de pago", "Registro de trekking PNNH", "Otro"]} />
       </div>

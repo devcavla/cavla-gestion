@@ -292,6 +292,7 @@ async function main() {
   const CATEGORIES = [
     ["reservas", "Reservas e instalaciones", "INGRESO"], ["cuotas", "Cuotas sociales", "INGRESO"],
     ["inscripciones", "Inscripciones a actividades", "INGRESO"], ["subsidios", "Subsidios y donaciones", "INGRESO"],
+    ["merchandising", "Merchandising y ropa del club", "INGRESO"],
     ["otros_ingresos", "Otros ingresos", "INGRESO"],
     ["honorarios", "Honorarios y sueldos", "EGRESO"], ["compras", "Compras y equipamiento", "EGRESO"],
     ["mantenimiento", "Mantenimiento y obras", "EGRESO"], ["servicios", "Servicios e impuestos", "EGRESO"],

@@ -14,7 +14,7 @@ export function ParcelEditor({ facilityId, units, mapUrl, points }: { facilityId
         <select className="input w-48" value={draft?.kind ?? "BANO"} onChange={(e) => setDraft({ kind: e.target.value, label: draft?.label ?? POINT_META[e.target.value].label })}>
           {Object.entries(POINT_META).map(([k, v]) => <option key={k} value={k}>{v.icon} {v.label}</option>)}
         </select>
-        <input className="input w-56" placeholder="Descripción (ej. Baños públicos)" value={draft?.label ?? ""} onChange={(e) => setDraft({ kind: draft?.kind ?? "BANO", label: e.target.value })} />
+        <input className="input w-56" placeholder="Descripción (ej. Baños públicos)" value={draft?.label ?? ""} onChange={(e) => setDraft({ kind: draft?.kind ?? "BANO", label: e.target.value })} maxLength={200} />
         <span className="text-xs text-muted">{draft?.label ? "→ ahora hacé click en el mapa" : "Elegí tipo y descripción"}{pending && " · guardando…"}</span>
       </div>
       <ParcelMap

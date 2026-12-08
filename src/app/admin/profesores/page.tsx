@@ -32,7 +32,7 @@ export default async function StaffList({ searchParams }: { searchParams: Promis
         {hasPerm(u, "staff.manage") && <Link href="/admin/profesores/nuevo" className="btn">Nuevo</Link>}
       </div>
       <form className="card flex flex-wrap gap-3 items-end">
-        <input className="input w-56" name="q" placeholder="Nombre o DNI" defaultValue={q} />
+        <input className="input w-56" name="q" placeholder="Nombre o DNI" defaultValue={q} maxLength={200} />
         <select className="input w-48" name="area" defaultValue={area ?? ""}>
           <option value="">Todas las áreas</option>
           {activities.map((a) => <option key={a.id} value={a.slug}>{a.name}</option>)}

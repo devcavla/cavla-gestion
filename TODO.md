@@ -5,6 +5,21 @@ Convención: `[ ]` pendiente · `[~]` empezado · `[x]` hecho (y en qué commit)
 
 ---
 
+## Próximos pasos (en orden)
+
+1. **Amarras del Náutico** (sección 10): importar la planilla y extender el gestor de boyas
+   con amarra colectiva, "en agua" y "verificado". Es lo que está pedido y tiene los datos listos.
+2. **Cargar las 120 boyas** y acomodarlas en el mapa (sección 11), que es la otra mitad de lo mismo.
+3. **Publicar la reconstrucción** (sección 8): completar la fecha del incendio y tildar "Publicada".
+4. **Revisión de IDOR / BOLA / BFLA**: quedó a mitad. Está hecho el relevamiento de las 87
+   acciones del servidor y las que no piden login; falta el repaso objeto por objeto.
+5. **Avisos por mail**: inscripciones confirmadas o rechazadas, becas resueltas, profesores
+   asignados a un grupo. Hoy todo se entera entrando al sistema.
+6. **Cobros por Mercado Pago**: merch y reservas (el enganche a la caja ya está reservado).
+7. **Reserva del velero BONITA** (sección 12), cuando las amarras estén andando.
+
+---
+
 ## 1. Firma digital de los acuerdos (escuela de ski)
 
 **Estado:** investigación hecha, nada implementado. Los dos modelos están subidos en
@@ -229,7 +244,55 @@ poner la entrada en el menú, y recién después cargar los hitos históricos de
 - [ ] Definir la numeración definitiva: hoy quedaría 1 a 120 corridas, con el sector en la
   etiqueta de cada boya.
 
-## 11. Deuda técnica / varios
+## 11. Amarras del Náutico (la planilla que hoy vive en Google)
+
+Hoy la lleva una planilla de Google con un Apps Script encima ("Consulta de amarras"), que
+sólo muestra el estado; la planilla es la base de datos real. **Lo que hay que hacer es
+traer eso adentro del sistema**, dentro del gestor de boyas que ya existe.
+
+**Lo que dice la planilla (49 filas, leída el 07/12/2026):**
+
+- **41 con amarra asignada**: 29 numeradas y 12 colectivas. **8 pendientes**, ninguna vacía.
+- Numeradas del **5 al 33**. Sin usar dentro del rango: 1, 2, 3, 4 y 19 (¿no existen, o están
+  libres?). **La amarra 8 figura dos veces** — hay que resolver cuál es cuál.
+- **En agua**: 33 sí, 9 no, 7 sin dato (el script los cuenta como "sin verificar").
+- **Categoría** 1 a 4 (26 en la 2, 14 en la 1, 4 en la 3, 1 en la 4, 4 sin categoría).
+  Hay que confirmar qué define la categoría: probablemente la eslora, y de ahí el arancel.
+- Faltantes: 5 sin nº de socio, 1 sin DNI, 10 sin matrícula, 9 sin eslora, 7 sin nombre de
+  embarcación, 2 sin email. No hay DNI ni nº de socio repetidos.
+- **36 filas tienen foto de la matrícula** subida a Google Drive (enlaces en la columna
+  "Matricula"; la columna "Matrícula de la embarcación" es la que tiene el número).
+
+**Qué falta hacer:**
+
+- [ ] Extender `MooringAssignment`: **amarra colectiva** (hoy toda asignación exige un lugar
+  numerado), **en agua / fuera del agua**, **verificado**, **categoría** y **foto de la matrícula**.
+- [ ] Importador de la planilla, con vista previa, igual que el alta masiva de socios:
+  cruzar por DNI contra el padrón, avisar de los que no están, y no pisar lo ya cargado.
+- [ ] Definir qué pasa con los 5 titulares sin nº de socio y con la amarra 8 duplicada.
+- [ ] Bajar las 36 fotos de matrícula de Drive al storage del club, para no depender de Google.
+- [ ] Tarifario por categoría, para que el arancel salga solo.
+- [ ] La planilla tiene datos personales (DNI, mail, teléfono): **no va al repositorio**;
+  entra por el importador y queda en la base.
+
+## 12. Reserva del velero BONITA (J24)
+
+Está el reglamento aprobado (mayo 2026, "Normas para Uso del Velero BONITA — J24"). Es una
+reserva de embarcación del club, con reglas propias que el sistema podría hacer cumplir solo:
+
+- [ ] Habilitación del socio: mayor de 18, socio activo y **dos carnets de Timonel (PNA)**,
+  o uno con autorización expresa de la Subcomisión Náutica. Formulario de primer uso.
+- [ ] Reservas: uso diario con **2 días** de anticipación; cruceros y regatas con **7 días**,
+  y formulario de crucero con 72 h. **Sorteo** si hay más pedidos que disponibilidad.
+  Crucero de hasta 2 días. Prioridad de la Escuela de Vela sobre el uso particular.
+- [ ] Salida y regreso dentro de la luz del día, radio de 6 millas náuticas, y suspensión
+  por viento mayor a 25 nudos o alerta de la PNA.
+- [ ] **Reasignación automática** si la embarcación no salió dentro de la primera hora del turno.
+- [ ] Rol de zarpe (hasta 5 tripulantes), inventario antes y después de cada salida, y
+  cargos por roturas, faltantes o remolque.
+- [ ] Arancel según tarifario vigente.
+
+## 13. Deuda técnica / varios
 
 - [ ] Los acuerdos se subieron en `.docx`. El validador ahora acepta DOCX además de PDF,
   JPG, PNG y WEBP (rechaza los `.docm` con macros). Si se prefiere PDF para lo que se

@@ -1257,7 +1257,26 @@ model Rebuild {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
-  items RebuildItem[]
+  items    RebuildItem[]
+  contacts RebuildContact[]
+}
+
+/// Quién está a cargo de qué en la obra. Los personales no se publican salvo que se marque.
+model RebuildContact {
+  id        String   @id @default(cuid())
+  rebuildId String
+  rebuild   Rebuild  @relation(fields: [rebuildId], references: [id], onDelete: Cascade)
+  name      String
+  email     String?
+  phone     String?
+  /// De qué se ocupa: "Coordinación", "Seguro", "Obra", "Fondos"…
+  role      String?
+  /// Si se muestra en el portal del socio
+  public    Boolean  @default(false)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([rebuildId, order])
 }
 
 /// Cada cosa que hay que hacer o conseguir. El plan es la lista agrupada por etapa.

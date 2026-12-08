@@ -46,6 +46,7 @@ export function rebuildBySlug(slug: string, { publicOnly = false } = {}) {
     where: { slug },
     include: {
       activity: { select: { name: true, color: true } },
+      contacts: { orderBy: [{ order: "asc" }, { name: "asc" }] },
       items: {
         where: publicOnly ? { public: true } : {},
         orderBy: [{ stage: "asc" }, { order: "asc" }],

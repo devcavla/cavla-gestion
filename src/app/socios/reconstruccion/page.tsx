@@ -100,12 +100,24 @@ export default async function Reconstruccion() {
         ))}
       </section>
 
-      <section className="card text-sm">
+      <section className="card text-sm space-y-2">
         <p className="font-medium">¿Querés ayudar de otra forma?</p>
-        <p className="text-muted mt-1">
+        <p className="text-muted">
           {obra.contact ?? "Escribinos y lo charlamos."} También podés sumarte a las <Link href="/socios/eventos" className="link">jornadas de trabajo</Link> y
           seguir los avances en <Link href="/socios/novedades" className="link">lo que venimos haciendo</Link>.
         </p>
+        {obra.contacts.filter((c) => c.public).length > 0 && (
+          <ul className="border-t border-border pt-2 space-y-1">
+            {obra.contacts.filter((c) => c.public).map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{c.name}</span>
+                {c.role && <span className="badge">{c.role}</span>}
+                {c.email && <a className="link" href={`mailto:${c.email}`}>{c.email}</a>}
+                {c.phone && <span className="text-muted">{c.phone}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

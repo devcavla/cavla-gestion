@@ -147,3 +147,72 @@ export async function setOfferStatus(id: string, status: "CONFIRMADO" | "RECIBID
     return "Actualizado";
   });
 }
+
+/** Cambiar el estado desde el tablero, sin abrir la línea. */
+export async function setItemStatus(id: string, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("club.manage", { action: true });
+    const status = STATUS.parse(fd.get("status"));
+    const it = await db.rebuildItem.update({ where: { id }, data: { status } });
+    await audit(u.id, "rebuild.item_status", "Rebuild", it.rebuildId, { itemId: id, status });
+    revalidatePath("/admin/reconstruccion");
+    revalidatePath("/socios/reconstruccion");
+    return "Guardado";
+  });
+}
+
+/** Renombra una etapa completa (todas sus líneas). */
+export async function renameStage(rebuildId: string, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("club.manage", { action: true });
+    const from = reqStr(80).parse(fd.get("from"));
+    const to = reqStr(80).parse(fd.get("to"));
+    if (from === to) return "Sin cambios";
+    const { count } = await db.rebuildItem.updateMany({ where: { rebuildId, stage: from }, data: { stage: to } });
+    await audit(u.id, "rebuild.stage_rename", "Rebuild", rebuildId, { from, to, count });
+    revalidatePath("/admin/reconstruccion");
+    revalidatePath("/socios/reconstruccion");
+    return `Etapa renombrada (${count} ${count === 1 ? "línea" : "líneas"})`;
+  });
+}
+
+const contactSchema = z.object({ name: reqStr(120), email: optStr, phone: optStr, role: optStr, order: optInt, public: checkbox });
+
+/** Responsables de la obra: quién se ocupa de qué. */
+export async function saveContact(rebuildId: string, id: string | null, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("club.manage", { action: true });
+    const d = contactSchema.parse(obj(fd));
+    if (d.email && !/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(d.email)) throw new UserError("Revisá el email");
+    const data = { rebuildId, name: d.name, email: d.email ?? null, phone: d.phone ?? null, role: d.role ?? null, order: d.order ?? 0, public: d.public };
+    const c = id ? await db.rebuildContact.update({ where: { id }, data }) : await db.rebuildContact.create({ data });
+    await audit(u.id, id ? "rebuild.contact_update" : "rebuild.contact_create", "Rebuild", rebuildId, { contactId: c.id, name: d.name });
+    revalidatePath("/admin/reconstruccion");
+    revalidatePath("/socios/reconstruccion");
+    return "Guardado";
+  });
+}
+
+export async function deleteContact(id: string, _: ActionState) {
+  return run(async () => {
+    const u = await requirePermission("club.manage", { action: true });
+    const c = await db.rebuildContact.delete({ where: { id } });
+    await audit(u.id, "rebuild.contact_delete", "Rebuild", c.rebuildId, { name: c.name });
+    revalidatePath("/admin/reconstruccion");
+    revalidatePath("/socios/reconstruccion");
+    return "Eliminado";
+  });
+}
+
+/** Asignar responsable desde el tablero, sin abrir la línea. */
+export async function setItemOwner(id: string, _: ActionState, fd: FormData) {
+  return run(async () => {
+    const u = await requirePermission("club.manage", { action: true });
+    const owner = optStr.parse(fd.get("owner")) ?? null;
+    const it = await db.rebuildItem.update({ where: { id }, data: { owner } });
+    await audit(u.id, "rebuild.item_owner", "Rebuild", it.rebuildId, { itemId: id, owner });
+    revalidatePath("/admin/reconstruccion");
+    revalidatePath("/socios/reconstruccion");
+    return "Guardado";
+  });
+}
